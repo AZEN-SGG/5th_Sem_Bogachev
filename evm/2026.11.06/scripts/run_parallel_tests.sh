@@ -49,7 +49,7 @@ run_case ()
 
 printf 'Task: %d\n' "$task"
 
-for p in 10 20
+for p in 1 20
 do
   for n in "${sizes[@]}"
   do

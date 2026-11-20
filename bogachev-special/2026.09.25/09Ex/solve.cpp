@@ -6,57 +6,58 @@ t9_solve (double (*f) (double), double a, double b, double eps, int m,
 {
   double c = a + (b - a) * 0.5;
   double y_a = f (a), y_c = f (c), y_b = f (b);
-  double prev = DBL_MAX;
 
   for (int it = 1; it <= m; ++it)
     {
-      if (y_a > y_c)
+      if (b - a - eps < DBL_EPSILON || c - a < DBL_EPSILON
+          || b - c < DBL_EPSILON)
+        {
+          *x = c;
+          if (y_a > y_c && y_a >= y_b)
+            *x = a;
+          else if (y_b > y_c)
+            *x = b;
+          return it;
+        }
+
+      if (y_a > y_c && y_a >= y_b)
         {
           b = c;
           y_b = y_c;
-          c = a;
-          y_c = y_a;
-          a = c - 2 * (b - c);
-          y_a = f (a);
+          c = a + (b - a) * 0.5;
+          y_c = f (c);
           continue;
         }
       if (y_b > y_c)
         {
           a = c;
           y_a = y_c;
-          c = b;
-          y_c = y_b;
-          b = c + 2 * (c - a);
-          y_b = f (b);
+          c = a + (b - a) * 0.5;
+          y_c = f (c);
           continue;
-        }
-
-      if (b - a - eps < DBL_EPSILON)
-        {
-          *x = c;
-          return it;
         }
 
       double s0 = (y_c - y_a) / (c - a);
       double s1 = (y_b - y_c) / (b - c);
       double q = (s1 - s0) / (b - a);
-      if (!(q < 0))
-        return -1;
+      double u;
+      if (c - a > b - c)
+        u = a + (c - a) * 0.5;
+      else
+        u = c + (b - c) * 0.5;
 
-      double u = a + (c - a) * 0.5 - s0 / (2 * q);
-      if (fabs (u - prev) - eps < DBL_EPSILON)
+      if (q < 0)
         {
-          *x = u;
-          return it;
+          double vertex = a + (c - a) * 0.5 - s0 / (2 * q);
+          if (a < vertex && vertex < b
+              && fabs (vertex - c) - eps >= DBL_EPSILON)
+            u = vertex;
         }
-      prev = u;
 
-      if (fabs (u - c) - eps < DBL_EPSILON)
+      if (fabs (u - c) < DBL_EPSILON)
         {
-          if (c - a > b - c)
-            u = a + (c - a) * 0.5;
-          else
-            u = c + (b - c) * 0.5;
+          *x = c;
+          return it;
         }
 
       double y = f (u);

@@ -91,3 +91,5 @@
 #include "07.sem.typ"
 #pagebreak(weak: true)
 #include "08.sem.typ"
+#pagebreak(weak: true)
+#include "09.sem.typ"

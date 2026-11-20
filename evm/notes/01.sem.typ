@@ -7,14 +7,6 @@
   inset: (x: 10pt, y: 4pt),
 )[#body]
 
-#align(center)[
-  #text(size: 12pt, weight: "semibold")[Дополнительные главы C++]
-  #linebreak()
-  на второй паре...
-  #linebreak()
-  Спецкурс с этой пары
-]
-
 #v(0.6em)
 
 = Микропроцессы
