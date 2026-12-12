@@ -6,5 +6,3 @@ a.out: main.cpp prime.cpp prime.h
 
 clean:
 	$(RM) a.out
-
-.PHONY: clean
