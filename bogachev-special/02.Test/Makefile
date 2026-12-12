@@ -1,8 +1,40 @@
-CXX = g++
-CXXFLAGS = -O3 -std=c++14 -Wall -Wextra -Werror -pedantic -pthread
+WFLAGS = -O3 -mfpmath=sse -fstack-protector-all -g \
+-W -Wall -Wextra -Wunused -Wcast-align -Werror -pedantic -pedantic-errors \
+-Wfloat-equal -Wpointer-arith -Wformat-security -Wmissing-format-attribute \
+-Wformat=1 -Wwrite-strings -Wno-long-long -Woverloaded-virtual \
+-Wnon-virtual-dtor -Wcast-qual -Wno-suggest-attribute=format -std=c++14
 
-a.out: main.cpp prime.cpp prime.h
-	$(CXX) $(CXXFLAGS) main.cpp prime.cpp -o $@
+THREAD_FLAGS = -pthread
 
-clean:
-	$(RM) a.out
+LINK_FLAGS ?=
+
+ifeq ($(OS),Windows_NT)
+	EXE = exe
+	CLEAN = del
+else
+	EXE = out
+	CLEAN = rm -f
+endif
+
+TARGET = a.$(EXE)
+OBJ = main.o prime.o
+
+all: $(TARGET)
+
+%.o: %.cpp
+	g++ $(WFLAGS) $(THREAD_FLAGS) -c $< -o $@
+
+$(TARGET): $(OBJ)
+	g++ $(WFLAGS) $(THREAD_FLAGS) $(LINK_FLAGS) $^ -o $@
+
+static: 
+	$(MAKE) LINK_FLAGS="-static"
+
+gdb: WFLAGS = -mfpmath=sse -fstack-protector-all -O0 -g3 -fno-inline -Wall -Wextra -Werror -std=c++14
+gdb: clean $(TARGET)
+
+prof: WFLAGS += -pg
+prof: clean $(TARGET)
+
+clean celan:
+	$(CLEAN) *.o *.$(EXE)

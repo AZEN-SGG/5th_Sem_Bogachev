@@ -1,48 +1,55 @@
-#include "prime.h"
-
 #include <cerrno>
-#include <climits>
 #include <cstdio>
-#include <cstdlib>
 #include <new>
 
-static bool
-read_number (const char *str, ull *value)
-{
-  if (*str < '0' || *str > '9')
-    return false;
-
-  char *end;
-  errno = 0;
-  *value = strtoull (str, &end, 10);
-  return errno == 0 && *end == '\0';
-}
+#include "prime.h"
 
 int
 main (int argc, char *argv[])
 {
-  ull threads_count, n;
-  if (argc != 3 || !read_number (argv[1], &threads_count)
-      || threads_count == 0 || threads_count > UINT_MAX
-      || !read_number (argv[2], &n))
+  ull n, res;
+  unsigned int p, m;
+  double total = 0;
+  thread_data *args;
+  pthread_t *threads;
+  shared_data shared;
+  int ret = 0;
+
+  errno = 0;
+  if (!(argc == 3 && argv[1][0] >= '0' && argv[1][0] <= '9'
+        && sscanf (argv[1], "%u", &p) == 1 && p > 0
+        && argv[2][0] != '-'
+        && sscanf (argv[2], "%llu", &n) == 1 && errno == 0))
     {
       fprintf (stderr, "Usage: %s p n\n", argv[0]);
       return 1;
     }
 
-  unsigned int p = (unsigned int)threads_count;
-  shared_data shared;
-  thread_data *args = new (std::nothrow) thread_data[p];
-  pthread_t *threads = p > 1 ? new (std::nothrow) pthread_t[p - 1] : nullptr;
-  shared.blocks = new (std::nothrow) block_data[p];
-  int ret = 0;
-
-  if (!args || (p > 1 && !threads) || !shared.blocks)
+  args = new (std::nothrow) thread_data[p];
+  if (!args)
     {
       fprintf (stderr, "Not enough memory\n");
-      ret = 2;
+      return 2;
     }
-  else if (pthread_barrier_init (&shared.barrier, nullptr, p))
+
+  threads = new (std::nothrow) pthread_t[p];
+  if (!threads)
+    {
+      delete[] args;
+      fprintf (stderr, "Not enough memory\n");
+      return 2;
+    }
+
+  shared.blocks = new (std::nothrow) block_data[p];
+  if (!shared.blocks)
+    {
+      delete[] args;
+      delete[] threads;
+      fprintf (stderr, "Not enough memory\n");
+      return 2;
+    }
+
+  if (pthread_barrier_init (&shared.barrier, nullptr, p))
     {
       fprintf (stderr, "Cannot initialize barrier\n");
       ret = 3;
@@ -50,15 +57,13 @@ main (int argc, char *argv[])
   else
     {
       pthread_mutex_lock (&shared.start);
-      unsigned int m = 0;
-      for (; m < p; ++m)
+      for (m = 0; m < p; ++m)
         {
           args[m].n = n;
           args[m].m = m;
           args[m].p = p;
           args[m].shared = &shared;
-          if (m && pthread_create (threads + m - 1, nullptr, thread_func,
-                                   args + m))
+          if (m && pthread_create (threads + m, nullptr, thread_func, args + m))
             break;
         }
       shared.ready = m == p;
@@ -73,24 +78,23 @@ main (int argc, char *argv[])
         }
 
       for (unsigned int i = 1; i < m; ++i)
-        pthread_join (threads[i - 1], nullptr);
-
-      if (!ret)
-        {
-          ull res = args[0].result;
-          printf ("Result = %llu\n", res);
-          double total = 0;
-          for (unsigned int i = 0; i < p; ++i)
-            {
-              printf ("Thread %u CPU time = %.6f s\n", i, args[i].time);
-              total += args[i].time;
-            }
-          printf ("Total CPU time = %.6f s\n", total);
-        }
+        pthread_join (threads[i], nullptr);
       pthread_barrier_destroy (&shared.barrier);
     }
-
   pthread_mutex_destroy (&shared.start);
+
+  if (!ret)
+    {
+      res = args[0].result;
+      printf ("Result = %llu\n", res);
+      for (m = 0; m < p; ++m)
+        {
+          fprintf (stdout, "Thread %u CPU time = %.6f s\n", m, args[m].time);
+          total += args[m].time;
+        }
+      fprintf (stdout, "Total CPU time = %.6f s\n", total);
+    }
+
   delete[] args;
   delete[] threads;
   delete[] shared.blocks;
