@@ -38,22 +38,12 @@
 \finalhyphendemerits=25000%
 \adjdemerits=50000%
 
-
-\renewcommand{\arraystretch}{1.45}
-
 \begin{document}
 \renewcommand{\theequation}{1.\arabic{equation}}
 \author{Сергей Криворученко}
 \title{Параллельный метод Холецкого\\ решения линейной системы}
 \date{\today}
 \maketitle
-\begingroup
-\renewcommand{\arraystretch}{1.35}
-\vspace{-1em}
-\abovedisplayskip=6pt
-\belowdisplayskip=6pt
-\abovedisplayshortskip=3pt
-\belowdisplayshortskip=4pt
 
 \begin{center}
 {\bfseries \Large\underline{Постановка задачи}}
@@ -112,22 +102,19 @@ $$
 Раздадим первые $p$ блочных строк потокам с номерами от $0$ до $p-1$,
 следующие $p$ строк в обратном порядке и т.д.
 $$
-\begin{array}{c|ccccc|ccccc}
- \text{Номер строки}&1&2&\ldots&p-1&p&p+1&p+2&\ldots&2p-1&2p\\[2pt] \hline
- \text{Номер потока}&0&1&\ldots&p-2&p-1&p-1&p-2&\ldots&1&0
-\end{array}
+\begin{matrix}
+ \text{Номер строки}&1&2&\ldots&p-1&p\\
+ \text{Номер потока}&0&1&\ldots&p-2&p-1
+\end{matrix}\quad
+\begin{matrix}
+ p+1&p+2&\ldots&2p-1&2p\\
+ p-1&p-2&\ldots&1&0
+\end{matrix}
 $$
 Таким образом потоку с номером $q$ принадлежат строки с номерами
 $2pt+q+1$ и $2p(t+1)-q$, где $t=0,1,\ldots$.
 Заполнять матрицу $A$ будем по тем же строкам
 
-\endgroup
-\newpage
-\begingroup
-\abovedisplayskip=7pt
-\belowdisplayskip=7pt
-\abovedisplayshortskip=4pt
-\belowdisplayshortskip=5pt
 \section{Распараллеливание}
 
 Рассмотрим $i$-ю блочную строку, $1\leq i<N$. Обозначим через
@@ -136,11 +123,9 @@ $A_{kj}^{(i-1)}$ блок, полученный из $A_{kj}$ после выч�
 
 К началу $i$-го шага на месте $i$-й строки матрицы $A$, начиная с диагонали, имеем
 $$
-\left(
-\begin{array}{c|cc|c|cc}
+\begin{pmatrix}
  R_{ii}&A_{i,i+1}^{(i-1)}&\ldots&A_{ij}^{(i-1)}&\ldots&A_{iN}^{(i-1)}
-\end{array}
-\right)
+\end{pmatrix}
 $$
 
 Начнём с $j$-го блока этой строки, $j>i$. Блоки $R_{ii}$ и $D_{ii}$
@@ -156,11 +141,10 @@ $$
  2p-1-r,&p\leq r<2p
  \end{cases}
 $$
-Поток $q(j)$ находит блок $R_{ij}$. Выделим в матрице $R$ $i$-й и $j$-й столбцы
+Поток $q(j)$ находит блок $R_{ij}$. Выпишем матрицу $R$ и рассмотрим её $i$-й и $j$-й столбцы
 
 $$
- R=\left(
- \begin{array}{cc|c|c|c|cc}
+ R=\begin{pmatrix}
  R_{11}&\ldots&R_{1i}&\ldots&R_{1j}&\ldots&R_{1N}\\
        &\ddots&\vdots&&\vdots&&\vdots\\
        &      &R_{ii}&\ldots&R_{ij}&\ldots&R_{iN}\\
@@ -168,8 +152,7 @@ $$
        &      &      &      &R_{jj}&\ldots&R_{jN}\\
        &      &      &      &      &\ddots&\vdots\\
        &      &      &      &      &      &R_{NN}
- \end{array}
- \right)
+ \end{pmatrix}
 $$
 
 Перемножая $i$-ю строку $R^T$ и $j$-й столбец $D\cdot R$, получим
@@ -201,7 +184,6 @@ $$
  {(R_{ii})_{uu}(D_{ii})_{uu}}
 $$
 
-\newpage
 Таким образом, двигаясь в каждом столбце блока сверху вниз, найдём
 $R_{ij}$ и запишем его на место $A_{ij}^{(i-1)}$. Каждый поток
 проделывает это для всех своих $j>i$. Вместе с $R_{ij}$ этот же поток
@@ -217,18 +199,16 @@ $$
 вычитать произведения блоков найденной строки
 
 $$
-\left(
-\begin{array}{c|ccccccc}
- R_{ii}&R_{i,i+1}&\ldots&R_{ik}&\ldots&R_{ij}&\ldots&R_{iN}\\[3pt] \hline
+\begin{pmatrix}
+ R_{ii}&R_{i,i+1}&\ldots&R_{ik}&\ldots&R_{ij}&\ldots&R_{iN}\\
  &A_{i+1,i+1}^{(i-1)}&\ldots&A_{i+1,k}^{(i-1)}&\ldots&A_{i+1,j}^{(i-1)}&\ldots&A_{i+1,N}^{(i-1)}\\
- &&\ddots&\vdots&&\vdots&&\vdots\\[3pt] \hline
- &&&A_{kk}^{(i-1)}&\ldots&A_{kj}^{(i-1)}&\ldots&A_{kN}^{(i-1)}\\[3pt] \hline
+ &&\ddots&\vdots&&\vdots&&\vdots\\
+ &&&A_{kk}^{(i-1)}&\ldots&A_{kj}^{(i-1)}&\ldots&A_{kN}^{(i-1)}\\
  &&&&\ddots&\vdots&&\vdots\\
  &&&&&A_{jj}^{(i-1)}&\ldots&A_{jN}^{(i-1)}\\
  &&&&&&\ddots&\vdots\\
  &&&&&&&A_{NN}^{(i-1)}
-\end{array}
-\right)
+\end{pmatrix}
 $$
 
 Из строк с номерами от $i+1$ до $N$ каждый поток берёт только свои.
@@ -238,9 +218,9 @@ $$
 $$
 \begin{aligned}
  &\begin{pmatrix}A_{kk}^{(i)}&A_{k,k+1}^{(i)}&\ldots&A_{kj}^{(i)}&\ldots&A_{kN}^{(i)}\end{pmatrix}\\
- &\quad =
+ &=
  \begin{pmatrix}A_{kk}^{(i-1)}&A_{k,k+1}^{(i-1)}&\ldots&A_{kj}^{(i-1)}&\ldots&A_{kN}^{(i-1)}\end{pmatrix}\\
- &\qquad - R_{ik}^TD_{ii}\cdot
+ &- R_{ik}^TD_{ii}\cdot
  \begin{pmatrix}R_{ik}&R_{i,k+1}&\ldots&R_{ij}&\ldots&R_{iN}\end{pmatrix}
 \end{aligned}
 $$
@@ -281,7 +261,6 @@ $$
 к блоку вдоль $k$-й строки, $R_{ik}$ оставляем в памяти. Меняются
 только $R_{ij}$ и $A_{kj}^{(i-1)}$
 
-\newpage
 Вернёмся к первой из оставшихся строк, т.е. положим $k=i+1$.
 Это первая строка, из которой вычитает поток $q(i+1)$. При нахождении
 $i$-й строки он уже вычислил $R_{i,i+1}$ из равенства
@@ -294,11 +273,11 @@ $$
  &\begin{pmatrix}
  A_{i+1,i+1}^{(i)}&A_{i+1,i+2}^{(i)}&\ldots&A_{i+1,N}^{(i)}
  \end{pmatrix}\\
- &\quad =
+ &=
  \begin{pmatrix}
  A_{i+1,i+1}^{(i-1)}&A_{i+1,i+2}^{(i-1)}&\ldots&A_{i+1,N}^{(i-1)}
  \end{pmatrix}\\
- &\qquad -R_{i,i+1}^TD_{ii}\cdot
+ &-R_{i,i+1}^TD_{ii}\cdot
  \begin{pmatrix}R_{i,i+1}&R_{i,i+2}&\ldots&R_{iN}\end{pmatrix}
 \end{aligned}
 $$
@@ -339,39 +318,34 @@ $$
 Далее поток переходит к следующей своей строке. После того как все
 потоки закончили вычитание, ставим точку синхронизации. Получим
 $$
-\left(
-\begin{array}{cc|ccccc}
+\begin{pmatrix}
  R_{ii}&R_{i,i+1}&R_{i,i+2}&\ldots&R_{ij}&\ldots&R_{iN}\\
-       &R_{i+1,i+1}&A_{i+1,i+2}^{(i)}&\ldots&A_{i+1,j}^{(i)}&\ldots&A_{i+1,N}^{(i)}\\[3pt] \hline
+       &R_{i+1,i+1}&A_{i+1,i+2}^{(i)}&\ldots&A_{i+1,j}^{(i)}&\ldots&A_{i+1,N}^{(i)}\\
        &&A_{i+2,i+2}^{(i)}&\ldots&A_{i+2,j}^{(i)}&\ldots&A_{i+2,N}^{(i)}\\
        &&&\ddots&\vdots&&\vdots\\
        &&&&A_{jj}^{(i)}&\ldots&A_{jN}^{(i)}\\
        &&&&&\ddots&\vdots\\
        &&&&&&A_{NN}^{(i)}
-\end{array}
-\right)
+\end{pmatrix}
 $$
 
 Теперь для $j>i+1$ поток $q(j)$ находит $R_{i+1,j}$ из равенства
 $R_{i+1,i+1}^TD_{i+1,i+1}R_{i+1,j}=A_{i+1,j}^{(i)}$.
 Далее всё аналогично
 
-\newpage
 Вместе с матрицей $A$ мы меняли и правую часть. Рассмотрим тот же
 $i$-й шаг для системы $R^Tz=b$. Положим $b_j^{(0)}=b_j$.
 После вычитания первых $i-1$ столбцов получим
 
 $$
-\left(
-\begin{array}{c|ccccc}
- R_{ii}^T&0&\ldots&0&\ldots&0\\[3pt] \hline
+\begin{pmatrix}
+ R_{ii}^T&0&\ldots&0&\ldots&0\\
  R_{i,i+1}^T&R_{i+1,i+1}^T&\ldots&0&\ldots&0\\
  \vdots&\vdots&\ddots&\vdots&&\vdots\\
  R_{ij}^T&R_{i+1,j}^T&\ldots&R_{jj}^T&\ldots&0\\
  \vdots&\vdots&&\vdots&\ddots&\vdots\\
  R_{iN}^T&R_{i+1,N}^T&\ldots&R_{jN}^T&\ldots&R_{NN}^T
-\end{array}
-\right)
+\end{pmatrix}
 \begin{pmatrix}z_i\\z_{i+1}\\\vdots\\z_j\\\vdots\\z_N\end{pmatrix}
 =
 \begin{pmatrix}b_i^{(i-1)}\\b_{i+1}^{(i-1)}\\\vdots\\b_j^{(i-1)}\\\vdots\\b_N^{(i-1)}\end{pmatrix}
@@ -381,14 +355,12 @@ $$
 Эту систему поток $q(i)$ решает ещё при нахождении $R_{ii}$
 
 $$
-\left(
-\begin{array}{c|ccc}
- (R_{ii})_{11}&0&\ldots&0\\[3pt] \hline
+\begin{pmatrix}
+ (R_{ii})_{11}&0&\ldots&0\\
  (R_{ii})_{12}&(R_{ii})_{22}&\ldots&0\\
  \vdots&\vdots&\ddots&\vdots\\
  (R_{ii})_{1m_i}&(R_{ii})_{2m_i}&\ldots&(R_{ii})_{m_i m_i}
-\end{array}
-\right)
+\end{pmatrix}
 \begin{pmatrix}(z_i)_1\\(z_i)_2\\\vdots\\(z_i)_{m_i}\end{pmatrix}
 =
 \begin{pmatrix}
@@ -435,7 +407,6 @@ $$
 $$
 Пройдя по всем строкам сверху вниз, на месте $b$ получим $z$
 
-\newpage
 \section{Обратный ход метода Гаусса}
 
 Осталось решить две системы
@@ -445,16 +416,14 @@ $$
 
 Так как $D^{-1}=D$, имеем
 $$
-\left(
-\begin{array}{ccccc|c}
+\begin{pmatrix}
  R_{11}&R_{12}&\ldots&R_{1,N-2}&R_{1,N-1}&R_{1N}\\
  0&R_{22}&\ldots&R_{2,N-2}&R_{2,N-1}&R_{2N}\\
  \vdots&\vdots&\ddots&\vdots&\vdots&\vdots\\
  0&0&\ldots&R_{N-2,N-2}&R_{N-2,N-1}&R_{N-2,N}\\
- 0&0&\ldots&0&R_{N-1,N-1}&R_{N-1,N}\\[2pt] \hline
+ 0&0&\ldots&0&R_{N-1,N-1}&R_{N-1,N}\\
  0&0&\ldots&0&0&R_{NN}
-\end{array}
-\right)
+\end{pmatrix}
 \begin{pmatrix}x_1\\x_2\\\vdots\\x_{N-2}\\x_{N-1}\\x_N\end{pmatrix}
 =
 \begin{pmatrix}
@@ -507,19 +476,16 @@ $$
  (b_j)_u=(D_{jj})_{uu}(z_j)_u-\sum_{v=1}^{m_N}(R_{jN})_{uv}(x_N)_v
 $$
 
-\newpage
 Выпишем оставшуюся систему
 $$
-\left(
-\begin{array}{ccccc|c}
+\begin{pmatrix}
  R_{11}&\ldots&R_{1j}&\ldots&R_{1,N-2}&R_{1,N-1}\\
  \vdots&\ddots&\vdots&&\vdots&\vdots\\
  0&\ldots&R_{jj}&\ldots&R_{j,N-2}&R_{j,N-1}\\
  \vdots&&\vdots&\ddots&\vdots&\vdots\\
- 0&\ldots&0&\ldots&R_{N-2,N-2}&R_{N-2,N-1}\\[3pt] \hline
+ 0&\ldots&0&\ldots&R_{N-2,N-2}&R_{N-2,N-1}\\
  0&\ldots&0&\ldots&0&R_{N-1,N-1}
-\end{array}
-\right)
+\end{pmatrix}
 \begin{pmatrix}x_1\\\vdots\\x_j\\\vdots\\x_{N-2}\\x_{N-1}\end{pmatrix}
 =
 \begin{pmatrix}
@@ -586,8 +552,6 @@ $$
 $$
 В результате на месте вектора $b$ получим искомый вектор $x$
 
-\endgroup
-\newpage
 \section{Число точек синхронизации}
 
 После нахождения первого диагонального блока ставим одну точку

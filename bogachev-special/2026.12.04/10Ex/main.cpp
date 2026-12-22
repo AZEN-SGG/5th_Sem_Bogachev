@@ -84,6 +84,9 @@ main (int argc, char *argv[])
   for (int v = 1; v < u; ++v)
     pthread_join (tid[v], nullptr);
 
+  if (status == SUCCESS && ap[0].res < 0)
+    status = ERROR_MEM;
+
   if (status == SUCCESS)
     {
       double total = 0;
@@ -98,6 +101,8 @@ main (int argc, char *argv[])
         }
       printf ("Total CPU: %.6f\n", total);
     }
+  else if (status == ERROR_MEM)
+    fprintf (stderr, "Not enough memory\n");
   else
     fprintf (stderr, "Cannot create thread\n");
 
