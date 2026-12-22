@@ -87,8 +87,9 @@ main (int argc, char *argv[])
   for (int v = 1; v < u; ++v)
     pthread_join (tid[v], nullptr);
 
-  if (status == SUCCESS && ap[0].res < 0)
-    status = -ap[0].res;
+  if (status == SUCCESS && (ap[0].res < 0))
+    ap[0].res = -ap[0].res;
+
 
   if (status == SUCCESS)
     {

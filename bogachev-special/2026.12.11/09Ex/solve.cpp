@@ -19,9 +19,9 @@ extremum (const double *a, int n2)
   double x = *a;
 
   if (x >= up[-1] && x >= up[1] && x >= down[-1] && x >= down[1])
-    return x < 1 || x > 1 ? 1 : 0;
+    return 1;
   if (x <= up[-1] && x <= up[1] && x <= down[-1] && x <= down[1])
-    return x < -1 || x > -1 ? -1 : 0;
+    return -1;
   return 0;
 }
 
@@ -60,7 +60,7 @@ t9_solve (double *a, int n1, int n2, int m, int p)
           end += n2;
         }
       int value = extremum (a + k, n2);
-      if (value)
+      if (value && (a[k] < value || a[k] > value))
         ++res;
       if (i >= 2 * step && change[pos])
         a[position (first + i - step, n2)] = change[pos];

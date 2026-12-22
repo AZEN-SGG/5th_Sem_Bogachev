@@ -12,6 +12,10 @@ cholesky_decomposition (const size_t m, const double *a, const double *b,
 
       d[i] = std::sqrt (el);
       e[i] = b[i] / d[i];
+
+      if (std::abs (e[i]) < SQRT_DBL_MIN)
+        e[i] = 0;
+
       el = a[i + 1] - shift - e[i] * e[i];
     }
 
