@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <new>
 
+#include "ordered_value.h"
 #include "linear_container_iface.h"
 
 class abstract_vector : public linear_container_iface
@@ -13,7 +14,7 @@ public:
   abstract_vector (const abstract_vector &) = delete;
   abstract_vector & operator= (const abstract_vector &) = delete;
 
-  ~abstract_vector () override
+  virtual ~abstract_vector ()
   {
     for (size_t i = 0; i < m_size; ++i)
       delete m_data[i];

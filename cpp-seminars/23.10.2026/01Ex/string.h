@@ -40,6 +40,7 @@ private:
 
   void allocate (size_t count);
   int compare (const string &rhs) const;
+  size_t find_from (const string &substr, size_t start) const;
 };
 
 #endif

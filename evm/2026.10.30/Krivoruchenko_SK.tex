@@ -1,0 +1,618 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage[T2A]{fontenc}
+\usepackage[
+  a4paper, mag=1000, includefoot,
+  left=1.1cm, right=1.1cm, top=1.2cm, bottom=1.2cm, headsep=0.8cm, footskip=0.8cm
+]{geometry}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{times}
+\usepackage{mathptmx}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\IfFileExists{pscyr.sty}
+{
+  \usepackage{pscyr}
+  \def\rmdefault{ftm}
+  \def\sfdefault{ftx}
+  \def\ttdefault{fer}
+  \DeclareMathAlphabet{\mathbf}{OT1}{ftm}{bx}{it} % bx/it or bx/m
+}
+
+\mathsurround=0.1em
+\clubpenalty=1000%
+\widowpenalty=1000%
+\brokenpenalty=2000%
+\frenchspacing%
+\tolerance=2500%
+\hbadness=1500%
+\vbadness=1500%
+\doublehyphendemerits=50000%
+\finalhyphendemerits=25000%
+\adjdemerits=50000%
+
+
+\renewcommand{\arraystretch}{1.45}
+
+\begin{document}
+\renewcommand{\theequation}{1.\arabic{equation}}
+\author{Сергей Криворученко}
+\title{Параллельный метод Холецкого\\ решения линейной системы}
+\date{\today}
+\maketitle
+\begingroup
+\renewcommand{\arraystretch}{1.35}
+\vspace{-1em}
+\abovedisplayskip=6pt
+\belowdisplayskip=6pt
+\abovedisplayshortskip=3pt
+\belowdisplayshortskip=4pt
+
+\begin{center}
+{\bfseries \Large\underline{Постановка задачи}}
+\end{center}
+
+Дана симметричная матрица $A$ и вектор $b$. Ищем решение системы $Ax=b$
+блочным методом Холецкого, имея в распоряжении $p$ потоков
+
+Поделим матрицу $A$ на $(k+1)\times(k+1)$ блоков
+$$
+\begin{pmatrix}
+ A_{11}^{m\times m} & A_{12}^{m\times m} & \ldots & A_{1k}^{m\times m} & A_{1,k+1}^{m\times l}\\
+ A_{12}^T & A_{22}^{m\times m} & \ldots & A_{2k}^{m\times m} & A_{2,k+1}^{m\times l}\\
+ \vdots & \vdots & \ddots & \vdots & \vdots\\
+ A_{1k}^T & A_{2k}^T & \ldots & A_{kk}^{m\times m} & A_{k,k+1}^{m\times l}\\
+ A_{1,k+1}^T & A_{2,k+1}^T & \ldots & A_{k,k+1}^T & A_{k+1,k+1}^{l\times l}
+\end{pmatrix}
+\begin{pmatrix}x_1\\x_2\\\vdots\\x_k\\x_{k+1}\end{pmatrix}
+=
+\begin{pmatrix}b_1\\b_2\\\vdots\\b_k\\b_{k+1}\end{pmatrix}
+$$
+Здесь $n=km+l$, где $m$~--- заданный размер блока матрицы, а $l$~--- остаток
+от деления $n$ на $m$. При $l=0$ имеем $k$ блочных строк
+
+Обозначим количество блочных строк за $N$. Представим матрицу $A$ в виде
+$$
+ A=R^T D R,\qquad
+ R=\begin{pmatrix}
+ R_{11} & R_{12} & \ldots & R_{1N}\\
+ 0 & R_{22} & \ldots & R_{2N}\\
+ \vdots & \vdots & \ddots & \vdots\\
+ 0 & 0 & \ldots & R_{NN}
+ \end{pmatrix},\qquad
+ D=\begin{pmatrix}
+ D_{11} & 0 & \ldots & 0\\
+ 0 & D_{22} & \ldots & 0\\
+ \vdots & \vdots & \ddots & \vdots\\
+ 0 & 0 & \ldots & D_{NN}
+ \end{pmatrix}
+$$
+где $R_{ii}$~--- верхнетреугольная матрица, а $D_{ii}$~--- диагональная
+матрица с $\pm1$ на диагонали
+
+Разобьём решение системы на три шага $R^Tz=b$, $Dy=z$, $Rx=y$
+
+\section{Хранение матриц и разделение памяти}
+
+Матрица $A$ хранится по строкам в одномерном массиве длины $n^2$.
+На место $A_{ij}$ при $i\leq j$ записываем $R_{ij}$. Внутри
+диагонального блока под диагональю также сохраняем элементы $R_{ii}^T$
+
+Диагональная матрица $D$ хранится в массиве типа \texttt{int} размера $n$.
+Для работы с блоками выделим $(3p+1)m^2$ элементов.
+Диагональный блок общий для всех потоков
+
+Раздадим первые $p$ блочных строк потокам с номерами от $0$ до $p-1$,
+следующие $p$ строк в обратном порядке и т.д.
+$$
+\begin{array}{c|ccccc|ccccc}
+ \text{Номер строки}&1&2&\ldots&p-1&p&p+1&p+2&\ldots&2p-1&2p\\[2pt] \hline
+ \text{Номер потока}&0&1&\ldots&p-2&p-1&p-1&p-2&\ldots&1&0
+\end{array}
+$$
+Таким образом потоку с номером $q$ принадлежат строки с номерами
+$2pt+q+1$ и $2p(t+1)-q$, где $t=0,1,\ldots$.
+Заполнять матрицу $A$ будем по тем же строкам
+
+\endgroup
+\newpage
+\section{Распараллеливание}
+
+Рассмотрим первую блочную строку матрицы $A$
+
+$$
+\left(
+\begin{array}{c|cccc}
+ A_{11}&A_{12}&A_{13}&\ldots&A_{1N}\\[2pt] \hline
+ A_{12}^T&A_{22}&A_{23}&\ldots&A_{2N}\\
+ A_{13}^T&A_{23}^T&A_{33}&\ldots&A_{3N}\\
+ \vdots&\vdots&\vdots&\ddots&\vdots\\
+ A_{1N}^T&A_{2N}^T&A_{3N}^T&\ldots&A_{NN}
+\end{array}
+\right)
+=
+R^T\cdot D\cdot R
+$$
+
+$$
+\begin{aligned}
+ R^T&=
+ \left(
+ \begin{array}{c|cccc}
+ R_{11}^T&0&0&\ldots&0\\[2pt] \hline
+ R_{12}^T&R_{22}^T&0&\ldots&0\\
+ R_{13}^T&R_{23}^T&R_{33}^T&\ldots&0\\
+ \vdots&\vdots&\vdots&\ddots&\vdots\\
+ R_{1N}^T&R_{2N}^T&R_{3N}^T&\ldots&R_{NN}^T
+ \end{array}
+ \right)\\[6pt]
+ D\cdot R&=
+ \left(
+ \begin{array}{c|cccc}
+ D_{11}R_{11}&D_{11}R_{12}&D_{11}R_{13}&\ldots&D_{11}R_{1N}\\[2pt] \hline
+ 0&D_{22}R_{22}&D_{22}R_{23}&\ldots&D_{22}R_{2N}\\
+ 0&0&D_{33}R_{33}&\ldots&D_{33}R_{3N}\\
+ \vdots&\vdots&\vdots&\ddots&\vdots\\
+ 0&0&0&\ldots&D_{NN}R_{NN}
+ \end{array}
+ \right)
+\end{aligned}
+$$
+
+Из произведения блоков следует
+
+$$
+ \begin{pmatrix} A_{11}&A_{12}&A_{13}&\ldots&A_{1N}\end{pmatrix}
+ =
+ R_{11}^T D_{11}\cdot
+ \begin{pmatrix} R_{11}&R_{12}&R_{13}&\ldots&R_{1N}\end{pmatrix}
+$$
+
+Нулевой поток находит $R_{11}$ и $D_{11}$ обычным методом Холецкого.
+Тут же находим $z_1$
+
+$$
+ \left\{
+ \begin{aligned}
+ A_{11}&=R_{11}^TD_{11}R_{11}\\
+ b_1&=R_{11}^Tz_1
+ \end{aligned}
+ \right.
+$$
+
+Ставим точку синхронизации
+
+Для $2\leq j\leq N$ блок $R_{1j}$ находит поток, которому принадлежит
+$j$-я блочная строка
+
+$$
+ R_{11}^TD_{11}R_{1j}=A_{1j}
+$$
+
+Рассмотрим теперь систему $R^Tz=b$
+
+$$
+\left(
+\begin{array}{c|cccc}
+ R_{11}^T&0&0&\ldots&0\\[2pt] \hline
+ R_{12}^T&R_{22}^T&0&\ldots&0\\
+ R_{13}^T&R_{23}^T&R_{33}^T&\ldots&0\\
+ \vdots&\vdots&\vdots&\ddots&\vdots\\
+ R_{1N}^T&R_{2N}^T&R_{3N}^T&\ldots&R_{NN}^T
+\end{array}
+\right)
+\cdot
+\begin{pmatrix}z_1\\z_2\\z_3\\\vdots\\z_N\end{pmatrix}
+=
+\begin{pmatrix}b_1\\b_2\\b_3\\\vdots\\b_N\end{pmatrix}
+$$
+
+\newpage
+Поскольку $z_1$ нам уже известен, то ещё при нахождении $R_{1j}$ этот же
+поток вычитает из $b_j$ произведение $R_{1j}^Tz_1$
+
+$$
+\begin{pmatrix} b_2^{(1)}\\b_3^{(1)}\\\vdots\\b_N^{(1)}\end{pmatrix}
+=
+\begin{pmatrix} b_2\\b_3\\\vdots\\b_N\end{pmatrix}
+-
+\begin{pmatrix} R_{12}^T\\R_{13}^T\\\vdots\\R_{1N}^T\end{pmatrix}
+\cdot z_1
+=
+\begin{pmatrix}
+ b_2-R_{12}^Tz_1\\
+ b_3-R_{13}^Tz_1\\
+ \vdots\\
+ b_N-R_{1N}^Tz_1
+\end{pmatrix}
+$$
+
+Первая блочная строка найдена. Ставим точку синхронизации
+
+Выпишем верхний треугольник матрицы $A$ и рядом с ним правую часть.
+Через $A_{rj}^{(i)}$ и $b_r^{(i)}$ обозначим блоки после вычитания произведений
+первых $i$ блочных строк
+
+$$
+\left(
+\begin{array}{c|ccccc|c}
+ R_{11}&R_{12}&R_{13}&R_{14}&\ldots&R_{1N}&z_1\\[2pt] \hline
+       &A_{22}&A_{23}&A_{24}&\ldots&A_{2N}&b_2^{(1)}\\
+       &      &A_{33}&A_{34}&\ldots&A_{3N}&b_3^{(1)}\\
+       &      &      &A_{44}&\ldots&A_{4N}&b_4^{(1)}\\
+       &      &      &      &\ddots&\vdots&\vdots\\
+       &      &      &      &      &A_{NN}&b_N^{(1)}
+\end{array}
+\right)
+$$
+
+Из оставшейся части матрицы нужно вычесть произведение
+
+$$
+ \begin{pmatrix}
+ R_{12}^T\\R_{13}^T\\ \vdots\\ R_{1N}^T
+ \end{pmatrix}
+ \cdot D_{11}\cdot
+ \begin{pmatrix}R_{12}&R_{13}&\ldots&R_{1N}\end{pmatrix}
+ =
+ \begin{pmatrix}
+ R_{12}^TD_{11}R_{12}&R_{12}^TD_{11}R_{13}&\ldots&R_{12}^TD_{11}R_{1N}\\
+ R_{13}^TD_{11}R_{12}&R_{13}^TD_{11}R_{13}&\ldots&R_{13}^TD_{11}R_{1N}\\
+ \vdots&\vdots&\ddots&\vdots\\
+ R_{1N}^TD_{11}R_{12}&R_{1N}^TD_{11}R_{13}&\ldots&R_{1N}^TD_{11}R_{1N}
+ \end{pmatrix}
+$$
+
+В силу симметрии достаточно произвести вычитание на диагонали и выше неё.
+Рассмотрим вторую строку
+
+$$
+ \begin{pmatrix} A_{22}^{(1)}&A_{23}^{(1)}&A_{24}^{(1)}&\ldots&A_{2N}^{(1)} \end{pmatrix}
+ =
+ \begin{pmatrix} A_{22}&A_{23}&A_{24}&\ldots&A_{2N} \end{pmatrix}
+ -
+ R_{12}^TD_{11}\cdot
+ \begin{pmatrix} R_{12}&R_{13}&R_{14}&\ldots&R_{1N}\end{pmatrix}
+$$
+
+Аналогично для третьей строки
+
+$$
+ \begin{pmatrix} A_{33}^{(1)}&A_{34}^{(1)}&\ldots&A_{3N}^{(1)} \end{pmatrix}
+ =
+ \begin{pmatrix} A_{33}&A_{34}&\ldots&A_{3N} \end{pmatrix}
+ -
+ R_{13}^TD_{11}\cdot
+ \begin{pmatrix} R_{13}&R_{14}&\ldots&R_{1N}\end{pmatrix}
+$$
+
+Таким образом получим
+
+$$
+\left(
+\begin{array}{c|cccc|c}
+ R_{11}&R_{12}&R_{13}&\ldots&R_{1N}&z_1\\[2pt] \hline
+ &A_{22}-R_{12}^TD_{11}R_{12}&A_{23}-R_{12}^TD_{11}R_{13}&\ldots&A_{2N}-R_{12}^TD_{11}R_{1N}&b_2^{(1)}\\[2pt] \hline
+ &&A_{33}-R_{13}^TD_{11}R_{13}&\ldots&A_{3N}-R_{13}^TD_{11}R_{1N}&b_3^{(1)}\\
+ &&&\ddots&\vdots&\vdots\\
+ &&&&A_{NN}-R_{1N}^TD_{11}R_{1N}&b_N^{(1)}
+\end{array}
+\right)
+$$
+
+\newpage
+Потоку, которому принадлежит вторая строка, после вычитания из неё
+уже известны $A_{22}^{(1)}$ и $b_2^{(1)}$. Поэтому он сразу находит
+$R_{22}$, $D_{22}$ и $z_2$, не дожидаясь остальных потоков
+
+$$
+ \left\{
+ \begin{aligned}
+ R_{22}^TD_{22}R_{22}&=A_{22}-R_{12}^TD_{11}R_{12}\\
+ R_{22}^Tz_2&=b_2-R_{12}^Tz_1
+ \end{aligned}
+ \right.
+$$
+
+Далее он переходит к следующей своей строке. После вычитания из всех
+строк ставим точку синхронизации
+
+$$
+\left(
+\begin{array}{cc|cccc|c}
+ R_{11}&R_{12}&R_{13}&R_{14}&\ldots&R_{1N}&z_1\\
+       &R_{22}&A_{23}^{(1)}&A_{24}^{(1)}&\ldots&A_{2N}^{(1)}&z_2\\[2pt] \hline
+       &      &A_{33}^{(1)}&A_{34}^{(1)}&\ldots&A_{3N}^{(1)}&b_3^{(1)}\\
+       &      &            &A_{44}^{(1)}&\ldots&A_{4N}^{(1)}&b_4^{(1)}\\
+       &      &            &            &\ddots&\vdots&\vdots\\
+       &      &            &            &      &A_{NN}^{(1)}&b_N^{(1)}
+\end{array}
+\right)
+$$
+
+Рассмотрим теперь вторую блочную строку
+
+$$
+ R_{22}^TD_{22}\cdot
+ \begin{pmatrix}R_{23}&R_{24}&\ldots&R_{2N}\end{pmatrix}
+ =
+ \begin{pmatrix}A_{23}^{(1)}&A_{24}^{(1)}&\ldots&A_{2N}^{(1)}\end{pmatrix}
+$$
+
+Аналогично первой строке получим
+
+$$
+\left(
+\begin{array}{cc|cccc|c}
+ R_{11}&R_{12}&R_{13}&R_{14}&\ldots&R_{1N}&z_1\\
+       &R_{22}&R_{23}&R_{24}&\ldots&R_{2N}&z_2\\[2pt] \hline
+       &      &A_{33}^{(1)}&A_{34}^{(1)}&\ldots&A_{3N}^{(1)}&b_3^{(1)}-R_{23}^Tz_2\\
+       &      &            &A_{44}^{(1)}&\ldots&A_{4N}^{(1)}&b_4^{(1)}-R_{24}^Tz_2\\
+       &      &            &            &\ddots&\vdots&\vdots\\
+       &      &            &            &      &A_{NN}^{(1)}&b_N^{(1)}-R_{2N}^Tz_2
+\end{array}
+\right)
+$$
+
+Ставим точку синхронизации. Выпишем, что получим в третьей строке после второго вычитания
+
+$$
+\begin{aligned}
+ \begin{pmatrix} A_{33}^{(2)}& A_{34}^{(2)}&\ldots&A_{3N}^{(2)}\end{pmatrix}
+ &=
+ \begin{pmatrix} A_{33}& A_{34}&\ldots&A_{3N}\end{pmatrix}\\
+ &\quad - R_{13}^TD_{11}\cdot\begin{pmatrix} R_{13}&R_{14}&\ldots&R_{1N}\end{pmatrix}\\
+ &\quad - R_{23}^TD_{22}\cdot\begin{pmatrix} R_{23}&R_{24}&\ldots&R_{2N}\end{pmatrix}
+\end{aligned}
+$$
+
+Первое произведение мы уже вычли на предыдущем шаге. Таким образом
+для нахождения третьего диагонального блока имеем
+
+$$
+ \left\{
+ \begin{aligned}
+ R_{33}^TD_{33}R_{33}&=A_{33}-R_{13}^TD_{11}R_{13}-R_{23}^TD_{22}R_{23}\\
+ R_{33}^Tz_3&=b_3-R_{13}^Tz_1-R_{23}^Tz_2
+ \end{aligned}
+ \right.
+$$
+
+\newpage
+\noindent
+\textbf{Общий случай}
+
+Положим $A_{ij}^{(0)}=A_{ij}$, $b_j^{(0)}=b_j$. Для $i<j\leq N$ имеем
+$$
+ R_{ii}^TD_{ii}R_{ij}=A_{ij}^{(i-1)},\qquad
+ b_j^{(i)}=b_j^{(i-1)}-R_{ij}^Tz_i
+$$
+Рассмотрим $A_{rj}$, где $i<r\leq j\leq N$. Выделим $r$-ю строку $R^T$
+и $j$-й столбец $D\cdot R$
+
+\begingroup
+\setlength{\arraycolsep}{3pt}
+$$
+\left(
+\begin{array}{ccccccc}
+ R_{11}^T&\ldots&0&\ldots&0&\ldots&0\\
+ \vdots&\ddots&\vdots&&\vdots&&\vdots\\
+ R_{1i}^T&\ldots&R_{ii}^T&\ldots&0&\ldots&0\\
+ \vdots&&\vdots&\ddots&\vdots&&\vdots\\[2pt] \hline
+ R_{1r}^T&\ldots&R_{ir}^T&\ldots&R_{rr}^T&\ldots&0\\[2pt] \hline
+ \vdots&&\vdots&&\vdots&\ddots&\vdots\\
+ R_{1N}^T&\ldots&R_{iN}^T&\ldots&R_{rN}^T&\ldots&R_{NN}^T
+\end{array}
+\right)
+\cdot
+\left(
+\begin{array}{cccc|c|cc}
+ D_{11}R_{11}&\ldots&D_{11}R_{1i}&\ldots&D_{11}R_{1j}&\ldots&D_{11}R_{1N}\\
+ \vdots&\ddots&\vdots&&\vdots&&\vdots\\
+ 0&\ldots&D_{ii}R_{ii}&\ldots&D_{ii}R_{ij}&\ldots&D_{ii}R_{iN}\\
+ \vdots&&\vdots&\ddots&\vdots&&\vdots\\
+ 0&\ldots&0&\ldots&D_{rr}R_{rj}&\ldots&D_{rr}R_{rN}\\
+ \vdots&&\vdots&&\vdots&\ddots&\vdots\\
+ 0&\ldots&0&\ldots&0&\ldots&D_{NN}R_{NN}
+\end{array}
+\right)
+$$
+
+\endgroup
+Из произведения блоков следует
+$$
+ A_{rj}=\sum_{t=1}^{r}R_{tr}^TD_{tt}R_{tj}
+$$
+Первые $i-1$ произведений уже вычтены. Поэтому на $i$-м шаге поток,
+которому принадлежит $r$-я строка, выполняет вычитание
+$$
+\begin{pmatrix}A_{rr}^{(i)}&\ldots&A_{rj}^{(i)}&\ldots&A_{rN}^{(i)}\end{pmatrix}
+=
+\begin{pmatrix}A_{rr}^{(i-1)}&\ldots&A_{rj}^{(i-1)}&\ldots&A_{rN}^{(i-1)}\end{pmatrix}
+-R_{ir}^TD_{ii}\cdot
+\begin{pmatrix}R_{ir}&\ldots&R_{ij}&\ldots&R_{iN}\end{pmatrix}
+$$
+
+При $r=i+1$ этот же поток сразу находит следующий диагональный блок.
+Таким образом получим матрицы $R$, $D$ и вектор $z$
+
+\section{Обратный ход метода Гаусса}
+
+Осталось решить две системы
+$$
+ Dy=z,\qquad Rx=y
+$$
+
+Так как $D^{-1}=D$, имеем
+$$
+\left(
+\begin{array}{ccccc|c}
+ R_{11}&R_{12}&\ldots&R_{1,N-2}&R_{1,N-1}&R_{1N}\\
+ 0&R_{22}&\ldots&R_{2,N-2}&R_{2,N-1}&R_{2N}\\
+ \vdots&\vdots&\ddots&\vdots&\vdots&\vdots\\
+ 0&0&\ldots&R_{N-2,N-2}&R_{N-2,N-1}&R_{N-2,N}\\
+ 0&0&\ldots&0&R_{N-1,N-1}&R_{N-1,N}\\[2pt] \hline
+ 0&0&\ldots&0&0&R_{NN}
+\end{array}
+\right)
+\begin{pmatrix}x_1\\x_2\\\vdots\\x_{N-2}\\x_{N-1}\\x_N\end{pmatrix}
+=
+\begin{pmatrix}
+ D_{11}z_1\\D_{22}z_2\\\vdots\\D_{N-2,N-2}z_{N-2}\\D_{N-1,N-1}z_{N-1}\\D_{NN}z_N
+\end{pmatrix}
+$$
+
+Поток, которому принадлежит последняя блочная строка, находит $x_N$
+$$
+ R_{NN}x_N=D_{NN}z_N
+$$
+
+Ставим точку синхронизации
+
+\newpage
+Теперь каждый поток из соответствующих блоков правой части вычитает
+произведение блока последнего столбца на $x_N$. Домножение на
+диагональные элементы $D$ выполним тут же
+
+$$
+\begin{pmatrix}b_1\\b_2\\\vdots\\b_{N-1}\end{pmatrix}
+\leftarrow
+\begin{pmatrix}
+ D_{11}z_1\\D_{22}z_2\\\vdots\\D_{N-1,N-1}z_{N-1}
+\end{pmatrix}
+-
+\begin{pmatrix}R_{1N}\\R_{2N}\\\vdots\\R_{N-1,N}\end{pmatrix}\cdot x_N
+$$
+
+В результате получим систему
+
+$$
+\left(
+\begin{array}{cccc|c}
+ R_{11}&R_{12}&\ldots&R_{1,N-2}&R_{1,N-1}\\
+ 0&R_{22}&\ldots&R_{2,N-2}&R_{2,N-1}\\
+ \vdots&\vdots&\ddots&\vdots&\vdots\\
+ 0&0&\ldots&R_{N-2,N-2}&R_{N-2,N-1}\\[2pt] \hline
+ 0&0&\ldots&0&R_{N-1,N-1}
+\end{array}
+\right)
+\begin{pmatrix}x_1\\x_2\\\vdots\\x_{N-2}\\x_{N-1}\end{pmatrix}
+=
+\begin{pmatrix}
+ D_{11}z_1-R_{1N}x_N\\
+ D_{22}z_2-R_{2N}x_N\\
+ \vdots\\
+ D_{N-2,N-2}z_{N-2}-R_{N-2,N}x_N\\
+ D_{N-1,N-1}z_{N-1}-R_{N-1,N}x_N
+\end{pmatrix}
+$$
+
+Поток, которому принадлежит предпоследняя строка, в первую очередь
+вычитает из $b_{N-1}$ и сразу находит $x_{N-1}$
+
+$$
+ R_{N-1,N-1}x_{N-1}=D_{N-1,N-1}z_{N-1}-R_{N-1,N}x_N
+$$
+
+Далее вычитает из оставшихся своих блоков. Ставим точку синхронизации
+
+Аналогично для предпоследнего столбца
+
+$$
+\begin{pmatrix}b_1\\b_2\\\vdots\\b_{N-2}\end{pmatrix}
+\leftarrow
+\begin{pmatrix}
+ D_{11}z_1-R_{1N}x_N\\
+ D_{22}z_2-R_{2N}x_N\\
+ \vdots\\
+ D_{N-2,N-2}z_{N-2}-R_{N-2,N}x_N
+\end{pmatrix}
+-
+\begin{pmatrix}R_{1,N-1}\\R_{2,N-1}\\\vdots\\R_{N-2,N-1}\end{pmatrix}
+\cdot x_{N-1}
+$$
+
+Продолжая таким образом снизу вверх, на последнем шаге имеем
+
+$$
+ R_{11}x_1=D_{11}z_1-R_{1N}x_N-R_{1,N-1}x_{N-1}-\ldots-R_{12}x_2
+$$
+
+В результате на месте вектора $b$ получим искомый вектор $x$
+
+\newpage
+\section{Число точек синхронизации}
+
+После нахождения первого диагонального блока ставим одну точку
+синхронизации. Далее на каждом шаге ставим две точки. Первую после
+нахождения блоков строки, вторую после вычитания произведений и
+нахождения следующего диагонального блока
+
+При обратном ходе имеем по одной точке синхронизации на каждую блочную
+строку. Таким образом на решение системы приходится
+$$
+ 1+2(N-1)+N=3N-1
+$$
+точек синхронизации. С учётом заполнения и восстановления матрицы,
+нахождения нормы и сохранения решения всего получим $3N+4$ точки
+синхронизации
+
+\section{Оценка сложности}
+
+Будем считать, что $n=km$, т.е. матрица полностью разбивается на
+$k\times k$ блоков размера $m\times m$
+
+Посчитаем количество операций на вычитание произведения
+$$
+ A_{rj}\leftarrow A_{rj}-R_{ir}^TD_{ii}R_{ij},\qquad i<r<j
+$$
+Пусть $m$ делится на $3$. При вычислении трёх строк и трёх столбцов
+одновременно получаем девять сумм вида
+$$
+ \sum_{t=1}^m (R_{ir})_{tu}(D_{ii})_{tt}(R_{ij})_{tv}
+$$
+Для каждого $t$ три элемента блока $R_{ir}$ домножаем на $(D_{ii})_{tt}$,
+после чего каждый из них умножаем на три элемента блока $R_{ij}$.
+Имеем $12$ умножений и $9$ сложений. Вычитая полученные суммы из
+соответствующих элементов блока $A_{rj}$, получим для одного блока
+$$
+ C_m=\frac{m^2}{9}(12m+9m+9)=\frac{7}{3}m^3+m^2
+$$
+После нахождения $i$-й блочной строки остаётся $k-i$ строк.
+Выше диагонали в них находится $\frac{(k-i)(k-i-1)}{2}$ блоков.
+Таким образом всего вычитаний
+$$
+ \sum_{i=1}^{k-1}\frac{(k-i)(k-i-1)}{2}
+ =\frac{1}{2}\sum_{t=1}^{k-1}(t^2-t)
+ =\frac{k(k-1)(k-2)}{6}
+$$
+На нахождение блоков $R_{ij}$ и вычитание из диагональных блоков
+требуется $O(k^2m^3)$ операций, на решение треугольных систем $O(n^2)$
+
+Следовательно, общее количество операций
+$$
+ C=C_m\frac{k(k-1)(k-2)}{6}+O(k^2m^3)
+ =\frac{7n^3}{18}+\frac{n^3}{6m}+O(n^2m)
+$$
+\section{Проверка оценки}
+
+При $m=1$ для вычисления суммы имеем два умножения и одно сложение,
+далее одно вычитание. Подставляя $C_1=4$, получим
+$$
+ C=4\frac{n(n-1)(n-2)}{6}+O(n^2)=\frac{2}{3}n^3+O(n^2)
+$$
+При $m=n$ имеем один диагональный блок. Получаем обычный метод Холецкого
+$$
+ C=\sum_{j=1}^n\sum_{i=1}^j 3(i-1)+O(n^2)
+ =\frac{n(n-1)(n+1)}{2}+O(n^2)
+ =\frac{n^3}{2}+O(n^2)
+$$
+\end{document}
+

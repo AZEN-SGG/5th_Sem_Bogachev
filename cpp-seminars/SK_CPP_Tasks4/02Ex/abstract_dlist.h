@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <new>
 
+#include "ordered_value.h"
 #include "linear_container_iface.h"
 
 class abstract_dlist : public linear_container_iface
@@ -12,7 +13,7 @@ public:
   abstract_dlist () = default;
   abstract_dlist (const abstract_dlist &) = delete;
   abstract_dlist & operator= (const abstract_dlist &) = delete;
-  ~abstract_dlist () override { erase (0, m_size); }
+  virtual ~abstract_dlist () { erase (0, m_size); }
 
   bool erase (size_t start, size_t end) override
   {

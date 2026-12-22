@@ -1,5 +1,7 @@
 #include "string.h"
 
+#include <cstdio>
+
 void
 string::allocate (size_t count)
 {
@@ -146,27 +148,54 @@ string::contains (const string &substr) const
 bool
 string::replace (const string &what, const string &val)
 {
-  size_t pos = find (what);
-
-  if (pos == (size_t)-1 || what.compare (val) == 0)
+  if (what.empty () || what.compare (val) == 0)
     return false;
 
-  size_t count = _size - what._size;
-
-  if (val._size > (size_t)-1 - count)
-    throw "String is too long";
+  size_t pos = find (what);
+  if (pos == (size_t)-1)
+    return false;
 
   string result;
+  char *buffer = data;
 
-  result.allocate (count + val._size);
-  for (size_t i = 0; i < pos; ++i)
-    result.data[i] = data[i];
-  for (size_t i = 0; i < val._size; ++i)
-    result.data[pos + i] = val.data[i];
-  for (size_t i = pos + what._size; i < _size; ++i)
-    result.data[i - what._size + val._size] = data[i];
+  if (val._size > what._size)
+    {
+      size_t count = 0, diff = val._size - what._size;
+      for (size_t i = pos; i != (size_t)-1;
+           i = find_from (what, i + what._size))
+        ++count;
 
-  *this = (string &&)result;
+      if (count > ((size_t)-1 - _size - 1) / diff)
+        {
+          fprintf (stderr, "String is too long\n");
+          return false;
+        }
+
+      result.allocate (_size + count * diff);
+      buffer = result.data;
+    }
+
+  size_t i = buffer == data ? pos : 0, j = i;
+  while (pos != (size_t)-1)
+    {
+      while (i < pos)
+        buffer[j++] = data[i++];
+      for (size_t k = 0; k < val._size; ++k)
+        buffer[j++] = val.data[k];
+
+      i = pos + what._size;
+      pos = find_from (what, i);
+    }
+  while (i < _size)
+    buffer[j++] = data[i++];
+
+  if (buffer == data)
+    {
+      _size = j;
+      data[j] = '\0';
+    }
+  else
+    *this = (string &&)result;
   return true;
 }
 
@@ -211,10 +240,16 @@ string::substr (size_t start, size_t end) const
 size_t
 string::find (const string &substr) const
 {
+  return find_from (substr, 0);
+}
+
+size_t
+string::find_from (const string &substr, size_t start) const
+{
   if (substr._size > _size)
     return (size_t)-1;
 
-  for (size_t i = 0; i <= _size - substr._size; ++i)
+  for (size_t i = start; i <= _size - substr._size; ++i)
     {
       size_t j = 0;
 

@@ -1,0 +1,424 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage[T2A]{fontenc}
+
+\usepackage[
+a4paper, mag=1000, includefoot,
+left=1.1cm, right=1.1cm, top=1.2cm, bottom=1.2cm, headsep=0.8cm, footskip=0.8cm
+]{geometry}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{times}
+\usepackage{mathptmx}
+
+\IfFileExists{pscyr.sty}
+{
+	\usepackage{pscyr}
+	\def\rmdefault{ftm}
+	\def\sfdefault{ftx}
+	\def\ttdefault{fer}
+	\DeclareMathAlphabet{\mathbf}{OT1}{ftm}{bx}{it} % bx/it or bx/m
+}
+
+\mathsurround=0.1em
+\clubpenalty=1000%
+\widowpenalty=1000%
+\brokenpenalty=2000%
+\frenchspacing%
+\tolerance=2500%
+\hbadness=1500%
+\vbadness=1500%
+\doublehyphendemerits=50000%
+\finalhyphendemerits=25000%
+\adjdemerits=50000%
+
+
+\begin{document}
+	
+	\author{Ульянов Матвей}
+	\title{Метод отражений нахождения обратной матрицы}
+	\date{\today}
+	\maketitle
+	
+	\begin{center}
+		{\bfseries \underline{1. Постановка задачи}}
+	\end{center}
+	
+	Блочным методом отражений ищем матрицу  $B = A^{-1}$, где
+	$$A=
+	\begin{pmatrix}
+		a_{11}& a_{12} &\ldots & a_{1n}\\
+		a_{21}& a_{22} &\ldots & a_{2n}\\
+		\vdots& \vdots &\ddots & \vdots\\
+		a_{n1}& a_{n2} &\ldots & a_{nn}
+	\end{pmatrix}.
+	$$
+	
+	 В распоряжении имеем p потоков, так что будем разбивать задачу между ними.
+	
+	Запишем единичную матрицу $E$ справа от $A$, представим обе матрицы в блочном виде:
+	$$
+	\left(
+	\begin{array} {ccccc|ccccc}
+		A_{11}^{m \times m} & A_{12}^{m \times m} & \cdots & A_{1,k}^{m \times m} & A_{1,k+1}^{m \times l} & E_{11}^{m \times m}
+		& 0 &\cdots & 0 & 0\\
+		A_{21}^{m \times m} & A_{22}^{m \times m} & \cdots & A_{2,k}^{m \times m} & A_{2,k+1}^{m \times l} & 0 & E_{22}^{m \times m}
+		&\cdots&0&0 \\ 
+		\vdots & \vdots & \ddots & \vdots & \vdots & \vdots & \vdots & \ddots & \vdots & \vdots\\ 
+		A_{k,1}^{m \times m} & A_{k,2}^{m \times m} & \cdots & A_{k,k}^{m \times m} & A_{k,k+1}^{m \times l}& 0 & 0 & \cdots & E_{k,k}^{m \times m}  & 0\\
+		A_{k+1,1}^{l \times m} & A_{k+1,2}^{l \times m} & \cdots & A_{k+1,k}^{l \times m} & A_{k+1,k+1}^{l \times l} & 0 & 0 & \cdots & 0 & E_{k+1,k+1}^{l \times l} 
+	\end{array}
+	\right).
+	$$
+	
+	Искомая матрица $B$ будет лежать на месте $E$. 
+	
+	\begin{center}
+		{\bfseries \underline{{2. Хранение матриц и разделение памяти}}}
+	\end{center}
+	
+	Матрицы хранятся по столбцам. 
+	
+	Поток r является владельцем блочных строк с номерами $r, p + r, 2p + r, \dots$. Количество потоков - p, количество блоков - bl, $bl / p$ обозначим за u, тогда количество блочных строк на поток r равно $(r < pu ? u + 1 : u)$. То есть потоку r принадлежит следующий минор:
+	
+	$$
+	\left(
+	\begin{array} {cccc|cccc}
+		A_{r1}^{m \times m} & A_{r2}^{m \times m} & \cdots & A_{r,k+1}^{m \times l} & B_{r1}^{m \times m}
+		& B_{r2}^{m \times m}&\cdots & B_{r,k+1}^{m \times l}\\
+		A_{p+r,1}^{m \times m} & A_{p+r,2}^{m \times m} & \cdots& A_{p+r,k+1}^{m \times l} & B_{p+r,1}^{m \times m}
+		& B_{p+r,2}^{m \times m}&\cdots & B_{p+r,k+1}^{m \times l}\\
+		\vdots & \vdots & \ddots & \vdots  & \vdots & \vdots & \ddots & \vdots\\ 
+		A_{p(u-1)+r,1}^{m \times m} & A_{p(u-1)+r,2}^{m \times m} & \cdots  & A_{p(u-1)+r,k+1}^{m \times l}& B_{p(u-1)+r,1}^{m \times m}
+		& B_{p(u-1)+r,2}^{m \times m}&\cdots &B_{p(u-1)+r,k+1}^{m \times l}\\
+			A_{pu+r,1}^{m \times m} & A_{pu+r,2}^{m \times m} & \cdots & A_{pu+r,k+1}^{m \times l}& B_{pu+r,1}^{m \times m}
+		& B_{pu+r,2}^{m \times m}&\cdots & B_{pu+r,k+1}^{m \times l}
+	\end{array}
+	\right).
+	$$
+	
+	\begin{center}
+		{\bfseries \underline{{3. Распараллеливание}}}
+	\end{center}
+	
+	Рассмотрим первую итерацию алгоритма. Каждый поток работает со своим собственным минором, зануляя первый его блочный столбец методом отражений.  Теперь минор выглядит как
+	
+	$$
+	\left(
+	\begin{array} {cccc|cccc}
+		\tilde{A}_{r1}^{m \times m} & \tilde{A}_{r2}^{m \times m} &\cdots & \tilde{A}_{r,k+1}^{m \times l} & \tilde{B}_{r1}^{m \times m}
+		& \tilde{B}_{r2}^{m \times m}&\cdots & \tilde{B}_{r,k+1}^{m \times l}\\
+		0 & \tilde{A}_{p+r,2}^{m \times m} & \cdots& \tilde{A}_{p+r,k+1}^{m \times l} & \tilde{B}_{p+r,1}^{m \times m}
+		& \tilde{B}_{p+r,2}^{m \times m}&\cdots & \tilde{B}_{p+r,k+1}^{m \times l}\\
+		\vdots & \vdots & \ddots & \vdots  & \vdots & \vdots & \ddots & \vdots\\ 
+		0& \tilde{A}_{p(u-1)+r,2}^{m \times m} & \cdots  & \tilde{A}_{p(u-1)+r,k+1}^{m \times l}& \tilde{B}_{p(u-1)+r,1}^{m \times m}
+		& \tilde{B}_{p(u-1)+r,2}^{m \times m}&\cdots &\tilde{B}_{p(u-1)+r,k+1}^{m \times l}\\
+		0& \tilde{A}_{pu+r,2}^{m \times m} & \cdots & \tilde{A}_{pu+r,k+1}^{m \times l}& \tilde{B}_{pu+r,1}^{m \times m}
+		& \tilde{B}_{pu+r,2}^{m \times m}&\cdots & \tilde{B}_{pu+r,k+1}^{m \times l}
+	\end{array}
+	\right).
+	$$
+	
+	При этом можно преобразовывать только столбцы матрицы B, номера которых соответствуют номерам строк из минора - оставшиеся столбцы будут нулевыми.
+		
+	Вся матрица, таким образом, выглядит как
+	
+	$$
+	\left(
+	\begin{array} {cccc|cccc}
+		\tilde{A}_{11}^{m \times m} & \tilde{A}_{12}^{m \times m} &\cdots & \tilde{A}_{1,k+1}^{m \times l} & \tilde{B}_{11}^{m \times m}
+		& \tilde{B}_{12}^{m \times m}&\cdots & \tilde{B}_{1,k+1}^{m \times l}\\
+		\vdots & \vdots & \ddots & \vdots  & \vdots & \vdots & \ddots & \vdots\\ 
+		\tilde{A}_{p1}^{m \times m}& \tilde{A}_{p2}^{m \times m} & \cdots& \tilde{A}_{p,k+1}^{m \times l} & \tilde{B}_{p,1}^{m \times m}
+		& \tilde{B}_{p,2}^{m \times m}&\cdots & \tilde{B}_{p,k+1}^{m \times l}\\
+		0& \tilde{A}_{p+1,2}^{m \times m} & \cdots  & \tilde{A}_{p+1,k+1}^{m \times l}& \tilde{B}_{p+1,1}^{m \times m}
+		& \tilde{B}_{p+1,2}^{m \times m}&\cdots &\tilde{B}_{p+1,k+1}^{m \times l}\\
+		\vdots & \vdots & \ddots & \vdots  & \vdots & \vdots & \ddots & \vdots\\ 
+		0& \tilde{A}_{k+1,2}^{m \times m} & \cdots & \tilde{A}_{k+1,k+1}^{m \times l}& \tilde{B}_{k+1,1}^{m \times m}
+		& \tilde{B}_{k+1,2}^{m \times m}&\cdots & \tilde{B}_{k+1,k+1}^{m \times l}
+	\end{array}
+	\right).
+	$$
+	
+	Для дальнейшей работы необходимы результаты всех потоков, так что здесь ставим точку синхронизации.
+	
+	Теперь рассматриваем верхний минор матрицы:
+	
+	$$
+	\left(
+	\begin{array} {cccc|cccc}
+		\tilde{A}_{11}^{m \times m} & \tilde{A}_{12}^{m \times m} &\cdots & \tilde{A}_{1,k+1}^{m \times l} & \tilde{B}_{11}^{m \times m}
+		& \tilde{B}_{12}^{m \times m}&\cdots & \tilde{B}_{1,k+1}^{m \times l}\\
+		\vdots & \vdots & \ddots & \vdots  & \vdots & \vdots & \ddots & \vdots\\ 
+		\tilde{A}_{p1}^{m \times m}& \tilde{A}_{p2}^{m \times m} & \cdots& \tilde{A}_{p,k+1}^{m \times l} & \tilde{B}_{p,1}^{m \times m}
+		& \tilde{B}_{p,2}^{m \times m}&\cdots & \tilde{B}_{p,k+1}^{m \times l}
+	\end{array}
+	\right).
+	$$
+	
+	Потоки с номерами $r > p / 2$ отдыхают, потокам с оставшимися номерами отдаём чужие строки $r + [p / 2]$. Таким образом, каждый из оставшихся потоков работает с минором
+	$$
+	\left(
+	\begin{array} {cccc|cccc}
+		\tilde{A}_{r1}^{m \times m} & \tilde{A}_{r2}^{m \times m} &\cdots & \tilde{A}_{r,k+1}^{m \times l} & \tilde{B}_{r1}^{m \times m}
+		& \tilde{B}_{r2}^{m \times m}&\cdots & \tilde{B}_{r,k+1}^{m \times l}\\
+		\tilde{A}_{r+[p/2],1}^{m \times m}& \tilde{A}_{r+[p/2],2}^{m \times m} & \cdots& \tilde{A}_{r+[p/2],k+1}^{m \times l} & \tilde{B}_{r+[p/2],1}^{m \times m}
+		& \tilde{B}_{r+[p/2],2}^{m \times m}&\cdots & \tilde{B}_{r+[p/2],k+1}^{m \times l}
+	\end{array}
+	\right)
+	$$
+	
+	и приводит его к виду
+	
+	$$
+	\left(
+	\begin{array} {cccc|cccc}
+		\tilde{\tilde{A}}_{r1}^{m \times m} & \tilde{\tilde{A}}_{r2}^{m \times m} &\cdots & \tilde{\tilde{A}}_{r,k+1}^{m \times l} & \tilde{\tilde{B}}_{r1}^{m \times m}
+		& \tilde{\tilde{B}}_{r2}^{m \times m}&\cdots &\tilde{\tilde{B}}_{r,k+1}^{m \times l}\\
+		0& \tilde{\tilde{A}}_{r+[p/2],2}^{m \times m} & \cdots& \tilde{\tilde{A}}_{r+[p/2],k+1}^{m \times l} & \tilde{\tilde{B}}_{r+[p/2],1}^{m \times m}
+		& \tilde{\tilde{B}}_{r+[p/2],2}^{m \times m}&\cdots & \tilde{\tilde{B}}_{r+[p/2],k+1}^{m \times l}
+	\end{array}
+	\right).
+	$$
+	Для продолжения ставим ещё одну точку синхронизации.
+	
+	Повторяя данную процедуру с в два раза меньшим числом потоков каждый раз, зануляем весь первый столбец матрицы А, кроме его первого элемента.
+	
+	Каждую сточку разделяем между оставшимися потоками.
+	Код вычисления индексов участков потока num приведён ниже:
+	
+	\begin{verbatim}
+		while (p_curr > 1)
+		{
+			p_work = p_curr / 2;
+			num_real = num % p_work; //index of the first line
+			
+			if (p_curr % 2) t = s + num_real + p_work + 1; //calculate the index of the second line
+			else t = s + num_real + p_curr / 2;
+			v = (t < k ? m : l);
+			h = (s < k ? m : l);
+			vect_amount = h;
+			
+			if (num_real < p % p_work) gap = p / p_work + 1;
+			else gap = p / p_work;
+			r_start = num / p_work;
+			
+			if (num < p_work)
+			{
+				get_block (a + s * m * n + (s + num) * m, block_a, m, h, n);
+				get_block (a + s * m * n + t * m, block_b, v, h, n);
+				part_upper_triangular (block_a, block_b, block_c, v, h, m, norm);
+				set_block (a + s * m * n + (s + num) * m, block_a, m, h, n);
+			}
+			pthread_barrier_wait (barrier);
+			
+			if (r_start < (s + 1) % gap) r = r_start + gap * ((s + 1) / gap + 1);
+			else r = r_start + gap * ((s + 1) / gap);
+			
+			for (; r < bl; r += gap)
+			{
+				h = (r < k ? m : l);
+				get_block (a + r * m * n + (s + num_real) * m, block_a, m, h, n);
+				get_block (a + r * m * n + t * m, block_b, v, h, n);
+				part_transform (block_a, block_b, shared_block_c + 2 * m * m * num_real, v, h, m, vect_amount);
+				set_block (a + r * m * n + (s + num_real) * m, block_a, m, h, n);
+				set_block (a + r * m * n + t * m, block_b, v, h, n);
+			} 
+			
+			for (r = r_start; r < bl; r += gap)
+			{
+				h = (r < k ? m : l);
+				get_block (b + r * m * n + (s + num_real) * m, block_a, m, h, n);
+				get_block (b + r * m * n + t * m, block_b, v, h, n);
+				part_transform (block_a, block_b, shared_block_c + 2 * m * m * num_real, v, h, m, vect_amount);
+				set_block (b + r * m * n + (s + num_real) * m, block_a, m, h, n);
+				set_block (b + r * m * n + t * m, block_b, v, h, n);
+			} 
+			
+			if (p_curr % 2) p_curr = p_work + 1;
+			else p_curr = p_work;
+			pthread_barrier_wait (barrier);
+		}
+	\end{verbatim}
+	
+	Первая итерация алгоритма завершена. Циклом от 1 до bl рассматриваем нижние угловые миноры матрицы А, делая с ними аналогичные операции. Если мы находимся на s-й итерации алгоритма, k-ю строку минора рассматривает поток с номером $(s+k) \% p + 1$.
+	
+	Схема реализации:
+	\begin{verbatim}
+		io_status minor_inverse (double* a, double* b, ..., , int s, int r, int p) 
+		        //r - номер потока, s - текущая итерация алгоритма p - число потоков
+		    {
+		    	int st = s / p;
+		    	int i = (s % p < r ? r : r + p) + st * p;
+		    	
+		    	//работа с верхней строкой минора
+		        for (i += p; i < bl; i += p)
+		            {
+		                //проходим по всем строкам минора
+		            }
+		        //точка синхронизации
+		    }
+		    
+		io_status final_inverse (double* a, double* b, ..., , int s, int r, int pp, int d)
+		     //pp - количество потоков, участвующих на данной стадии
+		     //d - количество строк на данной стадии
+		    {
+		        int st = s / p;
+		        int i = (s % p < r ? r : r + p) + st * p;
+		        
+		        //работа с верхней строкой минора
+		        
+		        if (r + pp < d)
+		            {
+		                int j = i + pp;
+		            //работа с парой блоков
+		            }
+		    }
+	\end{verbatim}
+	
+	\begin{center}
+		{\bfseries \underline{{4. Обратный ход метода Гаусса}}}
+	\end{center}
+	
+	
+	Дана матрица
+	$$
+	\left(
+	\begin{array} {ccccc|ccccc}
+		A_{11}^{m \times m }& A_{12}^{m \times m} & \cdots & A_{1,k}^{m \times m} & A_{1,k+1}^{m \times l} & B_{11}^{m \times m}
+		& B_{12}^{m \times m}&\cdots &B_{1k}^{m \times m}& B_{1,k+1}^{m \times l}\\
+		0 & A_{22}^{m \times m} & \cdots & A_{2,k}^{m \times m} & A_{2,k+1}^{m \times l} & B_{21}^{m \times m} & B_{22}^{m \times m}
+		&\cdots&B_{2k}^{m \times m}&B_{2,k+1}^{m \times l} \\ 
+		\vdots & \vdots & \ddots & \vdots & \vdots & \vdots & \vdots & \ddots & \vdots & \vdots\\ 
+		0 & 0 & \cdots & A_{k,k}^{m \times m} & A_{k,k+1}^{m \times l}& B_{k1}^{m \times m}& B_{k2}^{m \times m} & \cdots & B_{k,k}^{m \times m}  & B_{k,k+1}^{m \times l}\\
+		0& 0 & \cdots & 0 &A_{k+1,k+1}^{l \times l} & B_{k+1,1}^{l \times m} & B_{k+1,2}^{l \times m} & \cdots & B_{k+1,k}^{l \times m} & B_{k+1,k+1}^{l \times l} 
+	\end{array}
+	\right),
+	$$
+	Необходимо привести матрицу $A$ к единичному виду. Тогда при проведении тех же преобразований над $B$, на её месте появится ответ задачи.
+	
+		С помощью неблочного обратного хода метода Гаусса находим обратную матрицу $\tilde{A}^{-1}$, сохраняя её в матрицу $C$.  Далее,
+		
+		$\tilde{B}_{k+1,i}^{l \times m} =  \tilde{A}^{-1}B_{k+1,i}^{l \times m}$
+		
+		$\tilde{B}_{k+1,k+1}^{l \times l} =  \tilde{A}^{-1}B_{k+1,i}^{l \times l}$.
+		
+		Потоку r выделим блоки B с номерами $r + ip$ при $r + ip < bl$. Каждый свою работу выполняет и остальных ждёт, так что тут ставим точку синхронизации. 
+	
+		Далее вычисляем
+		$$
+		D^{mk \times n} = 
+		\begin{pmatrix}
+			A_{1,k+1}^{m \times l}\\
+			A_{2,k+1}^{m \times l}\\
+			\vdots\\
+			A_{k,,k+1}^{m \times l}
+		\end{pmatrix}
+		\times
+		\begin{pmatrix}
+			\tilde{B}_{k+1, 1}^{l \times m}&
+			\tilde{B}_{k+1,2}^{l \times m}&
+			\cdots&
+			\tilde{B}_{k+1,k}^{l \times m}&
+			\tilde{B}_{k+1,k+1}^{l \times l}
+		\end{pmatrix},
+		$$
+	
+	и вычитаем результат из верхних строчек матрицы B. Каждый поток работает со своей собственной строкой. То есть поток r работает со строками $r + ip < bl - 1$ следующими операциями: $\tilde{B_{ij}} = B_{ij}^{v\times h}- A_{i,k+1}^{v\times l}B_{k+1, j}^{l\times h}$. 
+	
+	Ставим точку синхронизации и продолжаем так же в цикле от bl до 1.
+	
+		\begin{center}
+		{\bfseries \underline{{6. Число точек синхроннизации}}}
+		\end{center}
+	
+	Сначала считаем количество точек синхронизации на одной итерации алгоритма. Одна - для всех потоков, ещё $2 * \log_{2}p$ для оставшихся. Всего итераций: $k = m / n$. Следовательно, на сам алгоритм приходится $\frac{m}{n}*(2*log_{2}p + 1)$ точек синхронизации.
+	
+	В обратном ходе метода Гаусса две точки синхронизации приходится на каждую итерацию алгоритма, следовательно ещё $\frac{m}{n}*2$ точек синхронизации.
+	
+	Итого, $\frac{m}{n}*(2 * log_{2}p + 3)$ точек синхронизации на всю программу.
+	
+	\begin{center}
+		{\bfseries \underline{{7. Оценка сложности}}}
+	\end{center}
+	
+	Количество арифметических операций для работы с блоками уже известно:
+	
+	Для приведения к верхнетреугольному виду - $\frac{2}{3}m^3+\frac{3}{2}m^2+O(m)$ мультипликативных и $\frac{2}{3}m^3+O(m)$ аддитивных.	
+	
+	Для преобразования первых строк - $m^3+2m^2$ мультипликативных и $m^3$ аддитивных.
+	
+	Для зануления первого столбца - $m^3+\frac{5}{2}m^2+O(m)$ мультипликативных и $m^3+\frac{1}{2}m^2+O(m)$ аддитивных.	
+	
+	Для преобразования остальных строк - $2m^3+3m^2$ мультипликативных и $2m^3+ m^2$ аддитивных.
+	
+	\medskip
+	
+	Сначала посчитаем число операций, без учёта зануления элементов в остаточной подматрице. На каждой итерации поток работает с подматрицей из $\frac{t}{p}\times k+t-1$ строк. Каждый раз поток зануляет первый столбец своей подматрицы. Таким образом, на каждый поток приходится
+	
+	$$\sum_{t = 1}^{k}(\frac{2}{3}m^3+\frac{3}{2}m^2+O(m)+(m^3+2m^2)(2k-t)
+	+(m^3+\frac{5}{2}m^2+O(m))(\frac{t}{p} - 1) + (2m^3+3m^2)(\frac{t}{p}-1)(k+t-1))=$$
+	
+	$$=(m^3+2m^2)\sum_{t = 1}^{k}(2k-t)+(m^3+\frac{5}{2}m^2+O(m))\sum_{t = 1}^{k}(\frac{t}{p}-1)+$$
+	
+	$$+(\frac{2}{3}m^3+\frac{3}{2}m^2+O(m))*k+(2m^3+3m^2)\sum_{t = 1}^{k}(\frac{t}{p}-1)(k+t-1)=$$
+		
+	$$=(\frac{3}{2}k^2-\frac{1}{2}k)(m^3+2m^2)+\frac{2}{3}m^3k+(\frac{1}{2p}k^2+(\frac{1}{2p}-1)k)(m^3+\frac{5}{2}m^2+O(m))+$$
+	
+	$$+(2m^3+3m^2)(\frac{5}{6p}k^3-(\frac{1}{2p}-\frac{3}{2})k^2+(\frac{1}{2}-\frac{1}{3p})k)+O(n^2) =$$
+	
+	$$\frac{5}{3p}n^3+\frac{5}{2p}m^2k^3+(\frac{3}{2p}-\frac{3}{2})m^3k^2+(\frac{1}{6}-\frac{1}{6p})m^3k+ O(\frac{n^2}{p})$$
+	
+	мультипликативных операций, и
+	
+	$$\sum_{t = 1}^{k}(\frac{2}{3}m^3+O(m)+m^3(2k-t)
+	+(m^3+\frac{1}{2}m^2+O(m))(\frac{t}{p} - 1) + (2m^3+m^2)(\frac{t}{p}-1)(k+t-1))=$$
+	
+	$$=m^3\sum_{t = 1}^{k}(2k-t)+(m^3+\frac{1}{2}m^2+O(m))\sum_{t = 1}^{k}(\frac{t}{p}-1)+$$
+	
+	$$+(\frac{2}{3}m^3+O(m))*k+(2m^3+m^2)\sum_{t = 1}^{k}(\frac{t}{p}-1)(k+t-1)=$$
+	
+	$$=(\frac{3}{2}k^2-\frac{1}{2}k)m^3+\frac{2}{3}m^3k+(\frac{1}{2p}k^2+(\frac{1}{2p}-1)k)(m^3+\frac{1}{2}m^2+O(m))+$$
+	
+	$$+(2m^3+m^2)(\frac{5}{6p}k^3-(\frac{1}{2p}-\frac{3}{2})k^2+(\frac{1}{2}-\frac{1}{3p})k)+O(n^2) =$$
+	
+	$$\frac{5}{3p}n^3+\frac{5}{6p}m^2k^3+(\frac{3}{2p}-\frac{3}{2})m^3k^2+(\frac{1}{6}-\frac{1}{6p})m^3k+ O(\frac{n^2}{p})$$
+	
+	аддитивных.
+	
+	Теперь посчитаем лишние операции. Каждую итерацию алгоритма каждый поток работает $log_2p$ раз для зануления p блоков.
+	
+	При этом каждый раз потоку выдаётся $\frac{k}{2^{t-1}}$ блоков для работы. Итого, каждую итерацию каждый поток совершает дополнительно
+	
+	$$\sum_{t = 1}^{log_2p}(m^3+2m^2)\frac{k}{2^{t-1}}=k(m^3+2m^2)\sum_{t = 1}^{log_2p}\frac{1}{2^{t-1}}=k(m^3+2m^2)\frac{p-1}{p}$$
+	
+	мультипликативных операций и
+	
+		$$\sum_{t = 1}^{log_2p}m^3\frac{k}{2^{t-1}}=km^3\sum_{t = 1}^{log_2p}\frac{1}{2^{t-1}}=km^3+2m^2\frac{p-1}{p}$$
+		
+	аддитивных операции.
+	
+	Итого, каждый поток выполняет 
+	
+	$$\frac{5}{3p}n^3+\frac{5}{2p}m^2k^3+(\frac{3}{2p}-\frac{3}{2} + \frac{p-1}{p})m^3k^2+(\frac{1}{6}-\frac{1}{6p})m^3k+ O(\frac{n^2}{p})$$
+	
+	мультипликативных операций и
+	
+	$$\frac{5}{3p}n^3+\frac{5}{6p}m^2k^3+(\frac{3}{2p}-\frac{3}{2}+\frac{p-1}{p})m^3k^2+(\frac{1}{6}-\frac{1}{6p})m^3k+ O(\frac{n^2}{p})$$
+	
+	аддитивных операций.
+	
+	\begin{center}
+		{\bfseries \underline{{8. Проверка оценки}}}
+	\end{center}
+	
+	При p = 1 получается $\frac{5}{3}n^3+\frac{5}{2}m^2k^3+O(n^2)$ мультипликативные операции, $\frac{5}{3}n^3+\frac{5}{6}m^2k^3+O(n^2)$ аддитивных операции.
+	
+	При m = 1, p = 1: $\frac{40}{6}n^3+O(n^2)$ операций. При m = n, p = 1:  $\frac{10}{3}n^3+O(n^2)$ операций. (с учётом $n^3+O(n^2)$ операций на метод Гаусса получается ответ из первого отчёта.
+	
+	При m = n: $(\frac{4}{3p}+\frac{1}{3} + \frac{p-1}{p})n^3+O(\frac{n^2}{p})$ мультипликативных операций $(\frac{4}{3p}+\frac{1}{3}+\frac{p-1}{p})n^3+ O(\frac{n^2}{p})$ аддитивных операций.
+	
+	
+	\end{document}
