@@ -1,0 +1,7 @@
+Matrix A:
+  2.000e+00
+Matrix A:
+  4.000e+00
+Eigenvalues:
+  4.000e+00
+/home/skk/5th_Sem_Bogachev/evm/2026.12.18/19Ex/.large19-ydyjw2il/a.out : Residual1 = 1.864464e-11 Residual2 = 4.973799e-14 Iterations = 14287 Iterations1 = 2 Elapsed1 = 0.05 Elapsed2 = 1.40

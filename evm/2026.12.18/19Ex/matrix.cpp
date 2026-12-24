@@ -1,4 +1,5 @@
 #include "matrix.h"
+#include "product.h"
 
 double
 get_matrix_norm (const size_t n, const double *a, double *trace, double *sum)
@@ -14,7 +15,7 @@ get_matrix_norm (const size_t n, const double *a, double *trace, double *sum)
         {
           double v = a[in + j];
           row += std::abs (v);
-          el += v * v;
+          el += square (v);
         }
 
       sq += el;
@@ -36,9 +37,9 @@ get_residuals (const size_t n, const double *x, const double norm,
   for (size_t i = 0; i < n; ++i)
     {
       tr += x[i];
-      sq += x[i] * x[i];
+      sq += square (x[i]);
     }
 
-  *r1 = norm > 0 ? std::abs (trace - tr) / norm : 0;
-  *r2 = norm > 0 ? std::abs (sum - std::sqrt (sq)) / norm : 0;
+  *r1 = norm > 0 ? quotient (std::abs (trace - tr), norm) : 0;
+  *r2 = norm > 0 ? quotient (std::abs (sum - std::sqrt (sq)), norm) : 0;
 }

@@ -1,11 +1,26 @@
 #include "rotation.h"
+#include "product.h"
 
 static void
+rotate_small (double *p, double *q, const double c, const double s)
+{
+  double u = *p, v = *q;
+  *p = product (c, u) - product (s, v);
+  *q = product (s, u) + product (c, v);
+}
+
+static inline void
 rotate (double *p, double *q, const double c, const double s)
 {
   double u = *p, v = *q;
-  *p = c * u - s * v;
-  *q = s * u + c * v;
+  if (std::min (std::abs (c), std::abs (s)) >= SQRT_DBL_MIN
+      && std::min (std::abs (u), std::abs (v)) >= SQRT_DBL_MIN)
+    {
+      *p = c * u - s * v;
+      *q = s * u + c * v;
+      return;
+    }
+  rotate_small (p, q, c, s);
 }
 
 void
@@ -23,7 +38,7 @@ rotation_method (const size_t n, double *a, double *x, double *b)
 
           double *v = a + q * n;
           double r = std::hypot (row[p], row[q]);
-          double c = row[p] / r, s = -row[q] / r;
+          double c = quotient (row[p], r), s = quotient (-row[q], r);
           row[p] = r;
           row[q] = 0;
 
@@ -45,7 +60,7 @@ rotation_method (const size_t n, double *a, double *x, double *b)
           rotate (u + p, &el, c, s);
           rotate (u + q, v + q, c, s);
           rotate (u + p, u + q, c, s);
-          v[q] = s * el + c * v[q];
+          v[q] = product (s, el) + product (c, v[q]);
         }
     }
 

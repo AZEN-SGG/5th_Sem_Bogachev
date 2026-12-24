@@ -17,7 +17,7 @@ endif
 TARGET = a.$(EXE)
 OBJ = main.o solve.o array_io.o init_f.o matrix.o cholesky.o rotation.o
 
-%.o: %.cpp
+%.o: %.cpp $(wildcard *.h)
 	g++ $(WFLAGS) -c $< -o $@
 
 $(TARGET): $(OBJ)

@@ -1,4 +1,5 @@
 #include "cholesky.h"
+#include "product.h"
 
 static size_t
 cholesky_decomposition (const size_t m, const double *a, const double *b,
@@ -11,12 +12,8 @@ cholesky_decomposition (const size_t m, const double *a, const double *b,
         return i;
 
       d[i] = std::sqrt (el);
-      e[i] = b[i] / d[i];
-
-      if (std::abs (e[i]) < SQRT_DBL_MIN)
-        e[i] = 0;
-
-      el = a[i + 1] - shift - e[i] * e[i];
+      e[i] = quotient (b[i], d[i]);
+      el = a[i + 1] - shift - square (e[i]);
     }
 
   if (el <= 0)
@@ -28,7 +25,7 @@ cholesky_decomposition (const size_t m, const double *a, const double *b,
 
 static comp_status
 cholesky_block (size_t m, double *a, double *b, double *d, double *e,
-                const double tol, const double norm, size_t *iterations,
+                const double tol, const double precision, size_t *iterations,
                 const size_t max_iterations)
 {
   double low = 0;
@@ -50,8 +47,8 @@ cholesky_block (size_t m, double *a, double *b, double *d, double *e,
         {
           if (k == m - 1)
             {
-              double el = e[k - 1] * e[k - 1];
-              double next = a[k] - el - DBL_EPSILON * norm;
+              double el = square (e[k - 1]);
+              double next = a[k] - el - precision;
               if (next < shift && (el <= std::abs (b[k - 1]) || next > low))
                 {
                   shift = next;
@@ -59,28 +56,28 @@ cholesky_block (size_t m, double *a, double *b, double *d, double *e,
                 }
             }
 
-          if (shift - low > DBL_EPSILON * norm)
-            shift = (shift + low) * 0.5;
+          if (shift - low > precision)
+            shift = product (shift + low, 0.5);
           else if (shift > 0)
             shift = 0;
           else
-            shift -= std::fmax (std::abs (shift), DBL_EPSILON * norm);
+            shift -= std::fmax (std::abs (shift), precision);
         }
       low = shift;
 
       for (size_t i = 0; i + 1 < m; ++i)
         {
-          a[i] = d[i] * d[i] + e[i] * e[i] + shift;
-          b[i] = e[i] * d[i + 1];
+          a[i] = square (d[i]) + square (e[i]) + shift;
+          b[i] = product (e[i], d[i + 1]);
         }
-      a[m - 1] = d[m - 1] * d[m - 1] + shift;
+      a[m - 1] = square (d[m - 1]) + shift;
       ++(*iterations);
     }
 
   if (m == 2)
     {
-      double mid = (a[0] + a[1]) * 0.5;
-      double r = std::hypot ((a[0] - a[1]) * 0.5, b[0]);
+      double mid = product (a[0] + a[1], 0.5);
+      double r = std::hypot (product (a[0] - a[1], 0.5), b[0]);
       a[0] = mid + r;
       a[1] = mid - r;
     }
@@ -92,7 +89,8 @@ comp_status
 cholesky_method (const size_t n, double *a, double *b, double *d, double *e,
                  const double eps, const double norm, size_t *iterations)
 {
-  const double tol = eps * norm;
+  const double tol = product (eps, norm);
+  const double precision = product (DBL_EPSILON, norm);
   size_t last = n;
   *iterations = 0;
 
@@ -103,7 +101,8 @@ cholesky_method (const size_t n, double *a, double *b, double *d, double *e,
         --first;
 
       comp_status ret = cholesky_block (last - first, a + first, b + first,
-                                        d, e, tol, norm, iterations, 1000 * n);
+                                        d, e, tol, precision, iterations,
+                                        1000 * n);
       if (ret != comp_status::SUCCESS)
         return ret;
 

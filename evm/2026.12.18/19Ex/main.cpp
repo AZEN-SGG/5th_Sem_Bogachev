@@ -4,6 +4,7 @@
 
 #include "array_io.h"
 #include "matrix.h"
+#include "product.h"
 #include "solve.h"
 
 int
@@ -66,10 +67,22 @@ main (int argc, char *argv[])
   print_matrix (n, a, m);
 
   norm = get_matrix_norm (n, a, &trace, &sum);
+  double scale = 0;
+  if (norm > 0 && norm < SQRT_DBL_MIN)
+    {
+      scale = norm;
+      for (size_t i = 0; i < n * n; ++i)
+        a[i] /= scale;
+      norm = get_matrix_norm (n, a, &trace, &sum);
+    }
+
   ret = t19_solve (n, a, x, work, eps, norm, &iterations, &t1, &t2);
   if (ret == comp_status::SUCCESS)
     {
       get_residuals (n, x, norm, trace, sum, &r1, &r2);
+      if (scale > 0)
+        for (size_t i = 0; i < n; ++i)
+          x[i] = product (x[i], scale);
 
       fprintf (stdout, "Matrix A:\n");
       print_diagonal (n, x, m);
