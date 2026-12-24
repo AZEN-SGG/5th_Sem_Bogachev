@@ -56,10 +56,10 @@
 $$
 \begin{pmatrix}
  A_{11}^{m\times m} & A_{12}^{m\times m} & \ldots & A_{1k}^{m\times m} & A_{1,k+1}^{m\times l}\\
- A_{12}^T & A_{22}^{m\times m} & \ldots & A_{2k}^{m\times m} & A_{2,k+1}^{m\times l}\\
+ (A_{12}^T)^{m\times m} & A_{22}^{m\times m} & \ldots & A_{2k}^{m\times m} & A_{2,k+1}^{m\times l}\\
  \vdots & \vdots & \ddots & \vdots & \vdots\\
- A_{1k}^T & A_{2k}^T & \ldots & A_{kk}^{m\times m} & A_{k,k+1}^{m\times l}\\
- A_{1,k+1}^T & A_{2,k+1}^T & \ldots & A_{k,k+1}^T & A_{k+1,k+1}^{l\times l}
+ (A_{1k}^T)^{m\times m} & (A_{2k}^T)^{m\times m} & \ldots & A_{kk}^{m\times m} & A_{k,k+1}^{m\times l}\\
+ (A_{1,k+1}^T)^{l\times m} & (A_{2,k+1}^T)^{l\times m} & \ldots & (A_{k,k+1}^T)^{l\times m} & A_{k+1,k+1}^{l\times l}
 \end{pmatrix}
 \begin{pmatrix}x_1\\x_2\\\vdots\\x_k\\x_{k+1}\end{pmatrix}
 =
@@ -68,24 +68,31 @@ $$
 Здесь $n=km+l$, где $m$~--- заданный размер блока матрицы, а $l$~--- остаток
 от деления $n$ на $m$. При $l=0$ имеем $k$ блочных строк
 
-Обозначим количество блочных строк за $N$. Представим матрицу $A$ в виде
+Представим матрицу $A$ в виде
 $$
- A=R^T D R,\qquad
+\begin{gathered}
+ A^{n\times n}=(R^T)^{n\times n}\cdot D^{n\times n}\cdot R^{n\times n},\\
  R=\begin{pmatrix}
- R_{11} & R_{12} & \ldots & R_{1N}\\
- 0 & R_{22} & \ldots & R_{2N}\\
- \vdots & \vdots & \ddots & \vdots\\
- 0 & 0 & \ldots & R_{NN}
+ R_{11}^{m\times m}&R_{12}^{m\times m}&\ldots&R_{1k}^{m\times m}&R_{1,k+1}^{m\times l}\\
+ 0&R_{22}^{m\times m}&\ldots&R_{2k}^{m\times m}&R_{2,k+1}^{m\times l}\\
+ \vdots&\vdots&\ddots&\vdots&\vdots\\
+ 0&0&\ldots&R_{kk}^{m\times m}&R_{k,k+1}^{m\times l}\\
+ 0&0&\ldots&0&R_{k+1,k+1}^{l\times l}
  \end{pmatrix},\qquad
  D=\begin{pmatrix}
- D_{11} & 0 & \ldots & 0\\
- 0 & D_{22} & \ldots & 0\\
- \vdots & \vdots & \ddots & \vdots\\
- 0 & 0 & \ldots & D_{NN}
+ D_{11}^{m\times m}&0&\ldots&0&0\\
+ 0&D_{22}^{m\times m}&\ldots&0&0\\
+ \vdots&\vdots&\ddots&\vdots&\vdots\\
+ 0&0&\ldots&D_{kk}^{m\times m}&0\\
+ 0&0&\ldots&0&D_{k+1,k+1}^{l\times l}
  \end{pmatrix}
+\end{gathered}
 $$
 где $R_{ii}$~--- верхнетреугольная матрица, а $D_{ii}$~--- диагональная
 матрица с $\pm1$ на диагонали
+
+Обозначим количество блочных строк за $N$, а размер $j$-го диагонального блока за $m_j$.
+При $j<N$ имеем $m_j=m$. Если $l>0$, то $m_N=l$, иначе $m_N=m$
 
 Разобьём решение системы на три шага $R^Tz=b$, $Dy=z$, $Rx=y$
 
@@ -124,7 +131,7 @@ $A_{kj}^{(i-1)}$ блок, полученный из $A_{kj}$ после выч�
 К началу $i$-го шага на месте $i$-й строки матрицы $A$, начиная с диагонали, имеем
 $$
 \begin{pmatrix}
- R_{ii}&A_{i,i+1}^{(i-1)}&\ldots&A_{ij}^{(i-1)}&\ldots&A_{iN}^{(i-1)}
+ R_{ii}^{m\times m}&(A_{i,i+1}^{(i-1)})^{m\times m_{i+1}}&\ldots&(A_{ij}^{(i-1)})^{m\times m_j}&\ldots&(A_{iN}^{(i-1)})^{m\times m_N}
 \end{pmatrix}
 $$
 
@@ -145,37 +152,41 @@ $$
 
 $$
  R=\begin{pmatrix}
- R_{11}&\ldots&R_{1i}&\ldots&R_{1j}&\ldots&R_{1N}\\
+ R_{11}^{m\times m}&\ldots&R_{1i}^{m\times m}&\ldots&R_{1j}^{m\times m_j}&\ldots&R_{1N}^{m\times m_N}\\
        &\ddots&\vdots&&\vdots&&\vdots\\
-       &      &R_{ii}&\ldots&R_{ij}&\ldots&R_{iN}\\
+       &      &R_{ii}^{m\times m}&\ldots&R_{ij}^{m\times m_j}&\ldots&R_{iN}^{m\times m_N}\\
        &      &      &\ddots&\vdots&&\vdots\\
-       &      &      &      &R_{jj}&\ldots&R_{jN}\\
+       &      &      &      &R_{jj}^{m_j\times m_j}&\ldots&R_{jN}^{m_j\times m_N}\\
        &      &      &      &      &\ddots&\vdots\\
-       &      &      &      &      &      &R_{NN}
+       &      &      &      &      &      &R_{NN}^{m_N\times m_N}
  \end{pmatrix}
 $$
 
 Перемножая $i$-ю строку $R^T$ и $j$-й столбец $D\cdot R$, получим
 $$
- A_{ij}=
- \begin{pmatrix} R_{1i}^T&\ldots&R_{i-1,i}^T&R_{ii}^T\end{pmatrix}
+ A_{ij}^{m\times m_j}=
+ \begin{pmatrix} (R_{1i}^T)^{m\times m}&\ldots&(R_{i-1,i}^T)^{m\times m}&(R_{ii}^T)^{m\times m}\end{pmatrix}
  \begin{pmatrix}
- D_{11}R_{1j}\\ \vdots\\ D_{i-1,i-1}R_{i-1,j}\\ D_{ii}R_{ij}
+ D_{11}^{m\times m}\cdot R_{1j}^{m\times m_j}\\ \vdots\\ D_{i-1,i-1}^{m\times m}\cdot R_{i-1,j}^{m\times m_j}\\ D_{ii}^{m\times m}\cdot R_{ij}^{m\times m_j}
  \end{pmatrix}
 $$
 Первые $i-1$ произведений уже вычтены, т.е.
 $$
- A_{ij}^{(i-1)}
- = A_{ij}-\sum_{t=1}^{i-1}R_{ti}^TD_{tt}R_{tj}
- = R_{ii}^TD_{ii}R_{ij}
+ (A_{ij}^{(i-1)})^{m_i\times m_j}
+ = A_{ij}^{m_i\times m_j}-\sum_{t=1}^{i-1}
+ (R_{ti}^T)^{m_i\times m_t}\cdot D_{tt}^{m_t\times m_t}\cdot R_{tj}^{m_t\times m_j}
+ = (R_{ii}^T)^{m_i\times m_i}\cdot D_{ii}^{m_i\times m_i}\cdot R_{ij}^{m_i\times m_j}
+$$
+Умножая слева на $(R_{ii}^T)^{-1}$ и учитывая, что $D_{ii}^{-1}=D_{ii}$, получим
+$$
+ D_{ii}R_{ij}=(R_{ii}^T)^{-1}A_{ij}^{(i-1)},\qquad
+ R_{ij}^{m_i\times m_j}=D_{ii}^{m_i\times m_i}\cdot ((R_{ii}^T)^{-1})^{m_i\times m_i}\cdot (A_{ij}^{(i-1)})^{m_i\times m_j}
 $$
 
 Блок $A_{ij}^{(i-1)}$ поток $q(j)$ считывает по столбцам в один из своих
 массивов. На его месте будем находить $R_{ij}$. Блок $R_{ii}$ берём из
 общего массива, знаки $D_{ii}$ из массива диагональных элементов $D$
 
-Пусть $m_j$~--- размер $j$-го диагонального блока. Тогда $m_j=m$, за
-исключением последнего неполного блока, для которого $m_N=l$.
 Для $1\leq u\leq m_i$, $1\leq v\leq m_j$ по методу Холецкого получим
 $$
  (R_{ij})_{uv}=
@@ -191,7 +202,7 @@ $R_{ij}$ и запишем его на место $A_{ij}^{(i-1)}$. Каждый
 
 $$
 \begin{pmatrix}
- R_{ii}&R_{i,i+1}&\ldots&R_{ik}&\ldots&R_{ij}&\ldots&R_{iN}
+ R_{ii}^{m\times m}&R_{i,i+1}^{m\times m_{i+1}}&\ldots&R_{ik}^{m\times m_k}&\ldots&R_{ij}^{m\times m_j}&\ldots&R_{iN}^{m\times m_N}
 \end{pmatrix}
 $$
 
@@ -200,14 +211,14 @@ $$
 
 $$
 \begin{pmatrix}
- R_{ii}&R_{i,i+1}&\ldots&R_{ik}&\ldots&R_{ij}&\ldots&R_{iN}\\
- &A_{i+1,i+1}^{(i-1)}&\ldots&A_{i+1,k}^{(i-1)}&\ldots&A_{i+1,j}^{(i-1)}&\ldots&A_{i+1,N}^{(i-1)}\\
+ R_{ii}^{m\times m}&R_{i,i+1}^{m\times m_{i+1}}&\ldots&R_{ik}^{m\times m_k}&\ldots&R_{ij}^{m\times m_j}&\ldots&R_{iN}^{m\times m_N}\\
+ &(A_{i+1,i+1}^{(i-1)})^{m_{i+1}\times m_{i+1}}&\ldots&(A_{i+1,k}^{(i-1)})^{m_{i+1}\times m_k}&\ldots&(A_{i+1,j}^{(i-1)})^{m_{i+1}\times m_j}&\ldots&(A_{i+1,N}^{(i-1)})^{m_{i+1}\times m_N}\\
  &&\ddots&\vdots&&\vdots&&\vdots\\
- &&&A_{kk}^{(i-1)}&\ldots&A_{kj}^{(i-1)}&\ldots&A_{kN}^{(i-1)}\\
+ &&&(A_{kk}^{(i-1)})^{m_k\times m_k}&\ldots&(A_{kj}^{(i-1)})^{m_k\times m_j}&\ldots&(A_{kN}^{(i-1)})^{m_k\times m_N}\\
  &&&&\ddots&\vdots&&\vdots\\
- &&&&&A_{jj}^{(i-1)}&\ldots&A_{jN}^{(i-1)}\\
+ &&&&&(A_{jj}^{(i-1)})^{m_j\times m_j}&\ldots&(A_{jN}^{(i-1)})^{m_j\times m_N}\\
  &&&&&&\ddots&\vdots\\
- &&&&&&&A_{NN}^{(i-1)}
+ &&&&&&&(A_{NN}^{(i-1)})^{m_N\times m_N}
 \end{pmatrix}
 $$
 
@@ -228,7 +239,7 @@ $$
 Возьмём один из этих блоков $A_{kj}$, $i<k\leq j\leq N$
 
 $$
- A_{kj}^{(i)}=A_{kj}^{(i-1)}-R_{ik}^TD_{ii}R_{ij}
+ (A_{kj}^{(i)})^{m_k\times m_j}=(A_{kj}^{(i-1)})^{m_k\times m_j}-(R_{ik}^T)^{m_k\times m_i}\cdot D_{ii}^{m_i\times m_i}\cdot R_{ij}^{m_i\times m_j}
 $$
 
 Для нахождения элемента с номером $(u,v)$ берём $u$-й столбец
@@ -265,7 +276,8 @@ $$
 Это первая строка, из которой вычитает поток $q(i+1)$. При нахождении
 $i$-й строки он уже вычислил $R_{i,i+1}$ из равенства
 $$
- R_{ii}^TD_{ii}R_{i,i+1}=A_{i,i+1}^{(i-1)}
+ (R_{ii}^T)^{m\times m}\cdot D_{ii}^{m\times m}\cdot R_{i,i+1}^{m\times m_{i+1}}=(A_{i,i+1}^{(i-1)})^{m\times m_{i+1}},\qquad
+ R_{i,i+1}^{m\times m_{i+1}}=D_{ii}(R_{ii}^T)^{-1}A_{i,i+1}^{(i-1)}
 $$
 После точки синхронизации он считывает $R_{i,i+1}$ и вычитает из своей строки
 $$
@@ -297,8 +309,13 @@ $(i+1)$-ю строку, поток $q(i+1)$ считывает $A_{i+1,i+1}^{(i
 $R_{ii}$ в общий массив и, не дожидаясь остальных потоков, находит
 $R_{i+1,i+1}$ и $D_{i+1,i+1}$ обычным методом Холецкого
 $$
- A_{i+1,i+1}^{(i)}=R_{i+1,i+1}^TD_{i+1,i+1}R_{i+1,i+1}
+ (A_{i+1,i+1}^{(i)})^{m_{i+1}\times m_{i+1}}=(R_{i+1,i+1}^T)^{m_{i+1}\times m_{i+1}}\cdot D_{i+1,i+1}^{m_{i+1}\times m_{i+1}}\cdot R_{i+1,i+1}^{m_{i+1}\times m_{i+1}}
 $$
+Откуда
+$$
+ R_{i+1,i+1}^{m_{i+1}\times m_{i+1}}=D_{i+1,i+1}(R_{i+1,i+1}^T)^{-1}A_{i+1,i+1}^{(i)}
+$$
+Здесь $R_{i+1,i+1}$ входит в обе части равенства. Найдём его по строкам.
 Для краткости обозначим
 $$
  a_{uv}=(A_{i+1,i+1}^{(i)})_{uv},\qquad
@@ -319,19 +336,21 @@ $$
 потоки закончили вычитание, ставим точку синхронизации. Получим
 $$
 \begin{pmatrix}
- R_{ii}&R_{i,i+1}&R_{i,i+2}&\ldots&R_{ij}&\ldots&R_{iN}\\
-       &R_{i+1,i+1}&A_{i+1,i+2}^{(i)}&\ldots&A_{i+1,j}^{(i)}&\ldots&A_{i+1,N}^{(i)}\\
-       &&A_{i+2,i+2}^{(i)}&\ldots&A_{i+2,j}^{(i)}&\ldots&A_{i+2,N}^{(i)}\\
+ R_{ii}^{m\times m}&R_{i,i+1}^{m\times m_{i+1}}&R_{i,i+2}^{m\times m_{i+2}}&\ldots&R_{ij}^{m\times m_j}&\ldots&R_{iN}^{m\times m_N}\\
+       &R_{i+1,i+1}^{m_{i+1}\times m_{i+1}}&(A_{i+1,i+2}^{(i)})^{m_{i+1}\times m_{i+2}}&\ldots&(A_{i+1,j}^{(i)})^{m_{i+1}\times m_j}&\ldots&(A_{i+1,N}^{(i)})^{m_{i+1}\times m_N}\\
+       &&(A_{i+2,i+2}^{(i)})^{m_{i+2}\times m_{i+2}}&\ldots&(A_{i+2,j}^{(i)})^{m_{i+2}\times m_j}&\ldots&(A_{i+2,N}^{(i)})^{m_{i+2}\times m_N}\\
        &&&\ddots&\vdots&&\vdots\\
-       &&&&A_{jj}^{(i)}&\ldots&A_{jN}^{(i)}\\
+       &&&&(A_{jj}^{(i)})^{m_j\times m_j}&\ldots&(A_{jN}^{(i)})^{m_j\times m_N}\\
        &&&&&\ddots&\vdots\\
-       &&&&&&A_{NN}^{(i)}
+       &&&&&&(A_{NN}^{(i)})^{m_N\times m_N}
 \end{pmatrix}
 $$
 
-Теперь для $j>i+1$ поток $q(j)$ находит $R_{i+1,j}$ из равенства
-$R_{i+1,i+1}^TD_{i+1,i+1}R_{i+1,j}=A_{i+1,j}^{(i)}$.
-Далее всё аналогично
+Теперь для $j>i+1$ поток $q(j)$ аналогично находит $R_{i+1,j}$
+$$
+ (R_{i+1,i+1}^T)^{m_{i+1}\times m_{i+1}}\cdot D_{i+1,i+1}^{m_{i+1}\times m_{i+1}}\cdot R_{i+1,j}^{m_{i+1}\times m_j}=(A_{i+1,j}^{(i)})^{m_{i+1}\times m_j},\qquad
+ R_{i+1,j}^{m_{i+1}\times m_j}=D_{i+1,i+1}(R_{i+1,i+1}^T)^{-1}A_{i+1,j}^{(i)}
+$$
 
 Вместе с матрицей $A$ мы меняли и правую часть. Рассмотрим тот же
 $i$-й шаг для системы $R^Tz=b$. Положим $b_j^{(0)}=b_j$.
@@ -339,12 +358,12 @@ $i$-й шаг для системы $R^Tz=b$. Положим $b_j^{(0)}=b_j$.
 
 $$
 \begin{pmatrix}
- R_{ii}^T&0&\ldots&0&\ldots&0\\
- R_{i,i+1}^T&R_{i+1,i+1}^T&\ldots&0&\ldots&0\\
+ (R_{ii}^T)^{m_i\times m_i}&0&\ldots&0&\ldots&0\\
+ (R_{i,i+1}^T)^{m_{i+1}\times m_i}&(R_{i+1,i+1}^T)^{m_{i+1}\times m_{i+1}}&\ldots&0&\ldots&0\\
  \vdots&\vdots&\ddots&\vdots&&\vdots\\
- R_{ij}^T&R_{i+1,j}^T&\ldots&R_{jj}^T&\ldots&0\\
+ (R_{ij}^T)^{m_j\times m_i}&(R_{i+1,j}^T)^{m_j\times m_{i+1}}&\ldots&(R_{jj}^T)^{m_j\times m_j}&\ldots&0\\
  \vdots&\vdots&&\vdots&\ddots&\vdots\\
- R_{iN}^T&R_{i+1,N}^T&\ldots&R_{jN}^T&\ldots&R_{NN}^T
+ (R_{iN}^T)^{m_N\times m_i}&(R_{i+1,N}^T)^{m_N\times m_{i+1}}&\ldots&(R_{jN}^T)^{m_N\times m_j}&\ldots&(R_{NN}^T)^{m_N\times m_N}
 \end{pmatrix}
 \begin{pmatrix}z_i\\z_{i+1}\\\vdots\\z_j\\\vdots\\z_N\end{pmatrix}
 =
@@ -385,7 +404,7 @@ $$
 =
 \begin{pmatrix} b_{i+1}^{(i-1)}\\\vdots\\b_j^{(i-1)}\\\vdots\\b_N^{(i-1)}\end{pmatrix}
 -
-\begin{pmatrix} R_{i,i+1}^T\\\vdots\\R_{ij}^T\\\vdots\\R_{iN}^T\end{pmatrix}
+\begin{pmatrix} (R_{i,i+1}^T)^{m_{i+1}\times m_i}\\\vdots\\(R_{ij}^T)^{m_j\times m_i}\\\vdots\\(R_{iN}^T)^{m_N\times m_i}\end{pmatrix}
 \cdot z_i
 $$
 
@@ -393,7 +412,7 @@ $$
 Поэтому, вычислив $(R_{ij})_{uv}$, этот поток сразу вычитает
 $(R_{ij})_{uv}(z_i)_u$ из $(b_j)_v$. Пройдя по всему блоку, получим
 $$
- b_j^{(i)}=b_j^{(i-1)}-R_{ij}^Tz_i,\qquad
+ b_j^{(i)}=b_j^{(i-1)}-(R_{ij}^T)^{m_j\times m_i}\cdot z_i,\qquad
  (b_j^{(i)})_v=(b_j^{(i-1)})_v-\sum_{u=1}^{m_i}(R_{ij})_{uv}(z_i)_u
 $$
 
@@ -417,24 +436,24 @@ $$
 Так как $D^{-1}=D$, имеем
 $$
 \begin{pmatrix}
- R_{11}&R_{12}&\ldots&R_{1,N-2}&R_{1,N-1}&R_{1N}\\
- 0&R_{22}&\ldots&R_{2,N-2}&R_{2,N-1}&R_{2N}\\
+ R_{11}^{m\times m}&R_{12}^{m\times m}&\ldots&R_{1,N-2}^{m\times m}&R_{1,N-1}^{m\times m}&R_{1N}^{m\times m_N}\\
+ 0&R_{22}^{m\times m}&\ldots&R_{2,N-2}^{m\times m}&R_{2,N-1}^{m\times m}&R_{2N}^{m\times m_N}\\
  \vdots&\vdots&\ddots&\vdots&\vdots&\vdots\\
- 0&0&\ldots&R_{N-2,N-2}&R_{N-2,N-1}&R_{N-2,N}\\
- 0&0&\ldots&0&R_{N-1,N-1}&R_{N-1,N}\\
- 0&0&\ldots&0&0&R_{NN}
+ 0&0&\ldots&R_{N-2,N-2}^{m\times m}&R_{N-2,N-1}^{m\times m}&R_{N-2,N}^{m\times m_N}\\
+ 0&0&\ldots&0&R_{N-1,N-1}^{m\times m}&R_{N-1,N}^{m\times m_N}\\
+ 0&0&\ldots&0&0&R_{NN}^{m_N\times m_N}
 \end{pmatrix}
 \begin{pmatrix}x_1\\x_2\\\vdots\\x_{N-2}\\x_{N-1}\\x_N\end{pmatrix}
 =
 \begin{pmatrix}
- D_{11}z_1\\D_{22}z_2\\\vdots\\D_{N-2,N-2}z_{N-2}\\D_{N-1,N-1}z_{N-1}\\D_{NN}z_N
+ D_{11}^{m\times m}\cdot z_1\\D_{22}^{m\times m}\cdot z_2\\\vdots\\D_{N-2,N-2}^{m\times m}\cdot z_{N-2}\\D_{N-1,N-1}^{m\times m}\cdot z_{N-1}\\D_{NN}^{m_N\times m_N}\cdot z_N
 \end{pmatrix}
 $$
 
 Начнём с последней строки. Она принадлежит потоку $q(N)$, который
 только что нашёл $R_{NN}$ и $z_N$. Ему осталось решить систему
 $$
- R_{NN}x_N=D_{NN}z_N
+ R_{NN}^{m_N\times m_N}\cdot x_N=D_{NN}^{m_N\times m_N}\cdot z_N
 $$
 Элементы $D_{NN}$ мы нашли при вычислении $R_{NN}$.
 На прямом ходе $z_N$ на эти знаки ещё не домножали. Пусть $h=m_N$.
@@ -466,9 +485,9 @@ $$
 $$
 \begin{pmatrix}b_1\\\vdots\\b_j\\\vdots\\b_{N-1}\end{pmatrix}
 \leftarrow
-\begin{pmatrix}D_{11}z_1\\\vdots\\D_{jj}z_j\\\vdots\\D_{N-1,N-1}z_{N-1}\end{pmatrix}
+\begin{pmatrix}D_{11}^{m\times m}\cdot z_1\\\vdots\\D_{jj}^{m\times m}\cdot z_j\\\vdots\\D_{N-1,N-1}^{m\times m}\cdot z_{N-1}\end{pmatrix}
 -
-\begin{pmatrix}R_{1N}\\\vdots\\R_{jN}\\\vdots\\R_{N-1,N}\end{pmatrix}\cdot x_N
+\begin{pmatrix}R_{1N}^{m\times m_N}\\\vdots\\R_{jN}^{m\times m_N}\\\vdots\\R_{N-1,N}^{m\times m_N}\end{pmatrix}\cdot x_N
 $$
 В частности, для $j$-й строки поток $q(j)$ считывает блок $R_{jN}$
 и для $u=1,\ldots,m_j$ получает
@@ -479,12 +498,12 @@ $$
 Выпишем оставшуюся систему
 $$
 \begin{pmatrix}
- R_{11}&\ldots&R_{1j}&\ldots&R_{1,N-2}&R_{1,N-1}\\
+ R_{11}^{m\times m}&\ldots&R_{1j}^{m\times m}&\ldots&R_{1,N-2}^{m\times m}&R_{1,N-1}^{m\times m}\\
  \vdots&\ddots&\vdots&&\vdots&\vdots\\
- 0&\ldots&R_{jj}&\ldots&R_{j,N-2}&R_{j,N-1}\\
+ 0&\ldots&R_{jj}^{m\times m}&\ldots&R_{j,N-2}^{m\times m}&R_{j,N-1}^{m\times m}\\
  \vdots&&\vdots&\ddots&\vdots&\vdots\\
- 0&\ldots&0&\ldots&R_{N-2,N-2}&R_{N-2,N-1}\\
- 0&\ldots&0&\ldots&0&R_{N-1,N-1}
+ 0&\ldots&0&\ldots&R_{N-2,N-2}^{m\times m}&R_{N-2,N-1}^{m\times m}\\
+ 0&\ldots&0&\ldots&0&R_{N-1,N-1}^{m\times m}
 \end{pmatrix}
 \begin{pmatrix}x_1\\\vdots\\x_j\\\vdots\\x_{N-2}\\x_{N-1}\end{pmatrix}
 =
@@ -516,13 +535,13 @@ $$
  D_{N-2,N-2}z_{N-2}-R_{N-2,N}x_N
 \end{pmatrix}
 -
-\begin{pmatrix}R_{1,N-1}\\\vdots\\R_{j,N-1}\\\vdots\\R_{N-2,N-1}\end{pmatrix}
+\begin{pmatrix}R_{1,N-1}^{m\times m}\\\vdots\\R_{j,N-1}^{m\times m}\\\vdots\\R_{N-2,N-1}^{m\times m}\end{pmatrix}
 \cdot x_{N-1}
 $$
 
 Далее для $i=N-1,\ldots,2$ в каждой строке с номером $j<i$ поток $q(j)$ вычитает
 $$
- b_j\leftarrow b_j-R_{ji}x_i,\qquad
+ b_j\leftarrow b_j-R_{ji}^{m_j\times m_i}\cdot x_i,\qquad
  (b_j)_u\leftarrow(b_j)_u-\sum_{v=1}^{m_i}(R_{ji})_{uv}(x_i)_v
 $$
 Поток $q(i-1)$ в первую очередь вычитает из $b_{i-1}$ и сразу находит
@@ -532,7 +551,7 @@ $x_{i-1}$. Далее он вычитает из остальных своих �
 В частности, вычтя из $j$-й строки последнее произведение $R_{j,j+1}x_{j+1}$, получим
 $$
  b_j=D_{jj}z_j-
- \begin{pmatrix}R_{j,j+1}&R_{j,j+2}&\ldots&R_{jN}\end{pmatrix}
+ \begin{pmatrix}R_{j,j+1}^{m_j\times m_{j+1}}&R_{j,j+2}^{m_j\times m_{j+2}}&\ldots&R_{jN}^{m\times m_N}\end{pmatrix}
  \begin{pmatrix}x_{j+1}\\x_{j+2}\\\vdots\\x_N\end{pmatrix}
 $$
 Таким образом, для нахождения $x_j$ имеем
@@ -575,7 +594,7 @@ $k\times k$ блоков размера $m\times m$
 
 Посчитаем количество операций на вычитание произведения
 $$
- A_{rj}\leftarrow A_{rj}-R_{ir}^TD_{ii}R_{ij},\qquad i<r<j
+ A_{rj}^{m\times m}\leftarrow A_{rj}^{m\times m}-(R_{ir}^T)^{m\times m}\cdot D_{ii}^{m\times m}\cdot R_{ij}^{m\times m},\qquad i<r<j
 $$
 Пусть $m$ делится на $3$. При вычислении трёх строк и трёх столбцов
 одновременно получаем девять сумм вида
